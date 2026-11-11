@@ -344,7 +344,7 @@ def parse_args():
     parser.add_argument("--datasets", "--sets", nargs="+", choices=DATASETS,
                         type=lambda name: DATASET_ALIASES.get(name, name),
                         default=["l2_test_dual", "libri_test_clean"])
-    parser.add_argument("--output-dir", "--out_dir", type=Path, default=ROOT / "results/baseline_whisper_small")
+    parser.add_argument("--output-dir", "--out_dir", type=Path, default=ROOT / "results/baseline_unified")
     parser.add_argument("--run-name", default="Whisper-small baseline")
     parser.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto")
     parser.add_argument("--dtype", choices=["auto", "float32", "float16", "bfloat16"], default="auto")

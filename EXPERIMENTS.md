@@ -15,7 +15,7 @@
 - Decoding: English transcription, greedy (one beam), no sampling, `max_new_tokens=440`; no reference transcripts or ARCTIC PROMPTS as hints, and no text context carried between recordings.
 - Audio: downmixed to mono and resampled to 16 kHz. The nine LibriSpeech recordings longer than 30 seconds used individual native long-form decoding, without 30-second truncation.
 - Precision and batching: FP32, batch size 8.
-- Full output: `results/baseline_whisper_small/`.
+- Full output: `results/baseline_whisper-small_mps_fp32/`.
 
 ### Main results
 
@@ -37,7 +37,7 @@ The existing team baseline and LoRA experiments remain in their original directo
 | Baseline run | Device / precision | L2 dual test WER (%) | LibriSpeech test-clean WER (%) |
 |---|---|---:|---:|
 | Team baseline: `results/baseline_whisper-small/` | NVIDIA L4 / FP16 | 15.331782 | 3.388840 |
-| B001: `results/baseline_whisper_small/` | Apple M5 MPS / FP32 | 15.298549 | 3.385068 |
+| B001: `results/baseline_whisper-small_mps_fp32/` | Apple M5 MPS / FP32 | 15.298549 | 3.385068 |
 | Absolute difference (percentage points) | | 0.033234 | 0.003772 |
 
 Both runs have matching test sample IDs and raw reference transcripts, as well as the same test-set sizes and normalized reference-word totals. The differences are small; hardware, numerical precision, software versions, and generation settings differ, so these records alone do not isolate their cause. The team evaluator does not explicitly set the same token limit or all the long-form options used by B001. Its Colab workflow also includes offline L2-ARCTIC resampling, whereas B001 resamples during loading. Matching summary counts do not establish that all inputs and settings are identical.
@@ -72,7 +72,8 @@ There is only one test speaker per accent. These differences are confounded with
 Run from the project root:
 
 ```bash
-.venv/bin/python -u scripts/eval_whisper.py --batch-size 8
+.venv/bin/python -u scripts/eval_whisper.py --batch-size 8 \
+  --output-dir results/baseline_whisper-small_mps_fp32
 ```
 
 For an existing run, add `--resume` to reuse completed predictions and regenerate summaries. Use a different `--output-dir` for a new experiment.
@@ -82,7 +83,7 @@ To evaluate an adapted model exported as a complete local Hugging Face Whisper c
 ```bash
 .venv/bin/python scripts/eval_whisper.py --model models/adapted_whisper_small \
   --batch-size 8 --run-name adapted --output-dir results/adapted \
-  --baseline-summary results/baseline_whisper_small/summary.json
+  --baseline-summary results/baseline_whisper-small_mps_fp32/summary.json
 ```
 
 The unified evaluator also accepts unmerged LoRA checkpoints through `--adapter`, provided the actual adapter weights and a compatible PEFT package are available. Prompt/prefix checkpoints require additional loading and generation support; they cannot generally be merged this way. The evaluator checks manifest hashes and key protocol fields before computing comparisons.
@@ -92,11 +93,11 @@ The unified evaluator also accepts unmerged LoRA checkpoints through `--adapter`
 - Python 3.14.7; PyTorch 2.15.0; Transformers 4.57.1; JiWER 4.0.0.
 - SciPy 1.18.1; SoundFile 0.13.1; NumPy 2.5.4.
 - Dependencies: `requirements-eval.txt`; installed package versions: `requirements-eval-lock.txt`.
-- `results/baseline_whisper_small/RESULTS.md`: generated result tables.
-- `results/baseline_whisper_small/summary.json`: full-precision metrics, configuration, dependency versions, and model/manifest SHA-256 hashes.
-- `results/baseline_whisper_small/*.predictions.jsonl`: all 3,631 predictions, references, normalized transcripts, and error counts.
-- `results/baseline_whisper_small/*.metrics.json`: overall and grouped metrics.
-- `results/baseline_whisper_small/run.log`: complete evaluation log.
+- `results/baseline_whisper-small_mps_fp32/RESULTS.md`: generated result tables.
+- `results/baseline_whisper-small_mps_fp32/summary.json`: full-precision metrics, configuration, dependency versions, and model/manifest SHA-256 hashes.
+- `results/baseline_whisper-small_mps_fp32/*.predictions.jsonl`: all 3,631 predictions, references, normalized transcripts, and error counts.
+- `results/baseline_whisper-small_mps_fp32/*.metrics.json`: overall and grouped metrics.
+- `results/baseline_whisper-small_mps_fp32/run.log`: complete evaluation log.
 - `EVALUATION_README.md`: usage and resumption instructions.
 
 ### Completed verification

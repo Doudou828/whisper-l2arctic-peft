@@ -39,7 +39,8 @@ python scripts/eval_whisper.py --max-samples 2 --output-dir results/smoke_whispe
 After interruption, use the original arguments plus `--resume`; completed predictions will be reused. For B001 (model relocation is accepted only when all model and manifest hashes still match):
 
 ```bash
-python scripts/eval_whisper.py --batch-size 8 --resume
+python scripts/eval_whisper.py --batch-size 8 \
+  --output-dir results/baseline_whisper-small_mps_fp32 --resume
 ```
 
 Supplemental seen-prompt evaluation requires a separate directory:
@@ -62,7 +63,7 @@ Other supported sets include `l2_test_speaker_only`, `l2_val_dual`, and `libri_d
 
 ## Outputs
 
-The default output directory is `results/baseline_whisper_small/`:
+The default output directory for new runs is `results/baseline_unified/`. The saved Apple M5 B001 run is in `results/baseline_whisper-small_mps_fp32/`. Each run contains:
 
 - `RESULTS.md`: English result tables, per-accent results, and settings.
 - `summary.json`: aggregate/grouped WER, error counts, timing, dependency versions, and file hashes.
@@ -77,7 +78,7 @@ A complete local adapted checkpoint can be passed through `--model`:
 ```bash
 python scripts/eval_whisper.py --model models/adapted_whisper_small --run-name adapted \
   --output-dir results/adapted \
-  --baseline-summary results/baseline_whisper_small/summary.json
+  --baseline-summary results/baseline_whisper-small_mps_fp32/summary.json
 ```
 
 For an unmerged LoRA checkpoint, install a compatible `peft` package in the evaluation environment and use:

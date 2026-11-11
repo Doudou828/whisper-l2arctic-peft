@@ -73,8 +73,8 @@ Baseline test: L2 test 15.33, LS test 3.39.
 
 An additional unadapted Whisper-small run on Apple M5 (MPS, FP32, batch size 8)
 obtained **15.299%** L2 dual test WER and **3.385%** LibriSpeech test-clean WER.
-Its outputs are in `results/baseline_whisper_small/` (underscores), separate from
-the existing L4 baseline in `results/baseline_whisper-small/` (hyphen).
+Its outputs are in `results/baseline_whisper-small_mps_fp32/`, separate from
+the existing L4 baseline in `results/baseline_whisper-small/`.
 See [EXPERIMENTS.md](EXPERIMENTS.md) for exact counts, settings, limitations,
 and the relationship between the two runs. The small differences are not averaged;
 existing LoRA comparisons retain the GPU baseline. Use one consistent evaluation
