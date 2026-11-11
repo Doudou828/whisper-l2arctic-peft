@@ -25,6 +25,14 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 
 Datasets and adapter weights are not in the repository.
 
+There is one evaluation entry point: `scripts/eval_whisper.py`. The former local
+`evaluate_whisper.py` has been consolidated into it. The two L2-ARCTIC split
+scripts are successive preparation stages, not duplicate implementations:
+`split_l2arctic.py` builds the speaker-disjoint manifests, then
+`split_l2arctic_dual.py` filters them into speaker-and-prompt-disjoint manifests.
+`scripts/resample_l2arctic.py` is optional offline audio preprocessing; evaluation
+and training also resample during loading when needed.
+
 ## Evaluation protocol
 
 - Decoding: greedy, `language=en`, `task=transcribe`; utterances > 30 s use Whisper long-form decoding.
@@ -79,6 +87,12 @@ separate from the Colab training environment above.
 ## Local development
 
 Work from the cloned repository root (`whisper-l2arctic-peft/` on this Mac). The local `data/`, `l2arctic_release_v5.0/`, `librispeech/`, `models/`, and `.venv/` directories are already available there and are ignored by Git. They are not uploaded with code or results. Activate the migrated environment with `source .venv/bin/activate`.
+
+`.gitignore` also excludes alternative dataset directories, audio files, dataset
+archives, Arrow/Parquet files, feature arrays, model weights, checkpoints, caches,
+and smoke-test outputs. Deliberate experiment summaries, predictions, and training
+configurations remain tracked. Generated manifests under `data/` are local;
+teammates regenerate them using the preparation scripts and fixed seed.
 
 ```bash
 python -m unittest -v test_eval_whisper.py

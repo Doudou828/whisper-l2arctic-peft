@@ -1,29 +1,61 @@
-.venv/
-__pycache__/
-.DS_Store
-
-# Local datasets and downloaded base models
+# Dataset directories: raw recordings, transcripts, and generated manifests
 data/
+dataset/
+datasets/
+corpora/
 l2arctic_release_v5.0/
+l2arctic_release*/
 librispeech/
-models/
-*.wav
-*.flac
-*.tar
-*.tar.gz
-*.zip
+LibriSpeech/
 
-# Model and optimizer weights
+# Audio and dataset archives, including files placed outside the directories above
+*.[wW][aA][vV]
+*.[fF][lL][aA][cC]
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.sph
+*.tar
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.zip
+*.7z
+*.rar
+*.arrow
+*.parquet
+
+# Downloaded models, feature caches, and training checkpoints
+models/
+checkpoints/
+checkpoint-*/
 *.safetensors
 *.bin
 *.pt
 *.pth
 *.ckpt
+*.onnx
+*.npy
+*.npz
 
-# Local caches and diagnostics
-logs/
+# Environments and caches
+.venv/
+venv/
+__pycache__/
 *.pyc
+.cache/
+.pytest_cache/
 .ipynb_checkpoints/
+
+# Local diagnostics; keep deliberate experiment summaries and configurations tracked
+logs/
+wandb/
+tensorboard/
 .vscode/
+.DS_Store
 /results/smoke_*/
 /18781_Proposal.pdf
