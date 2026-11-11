@@ -8,13 +8,15 @@
 
 ---
 
-## 1. Master Dataset Summary (All 6 Splits Verified)
+## 1. Full-Corpus Summary (Speaker-Only Splits and Source Subsets)
+
+The L2-ARCTIC counts in this section describe the full speaker-only manifests. The primary adaptation experiments use the smaller **dual-disjoint** manifests in Section 3.
 
 | Domain | Split Name | Role / Purpose | Speakers | Utterances | Audio Duration | Sample Rate | Audio Format | Manifest File |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Target (L2-ARCTIC)** | `train` | Adaptation Training (50%) | 12 (6M, 6F) | **13,451** | **13.33 h** (47,991.1 s) | 44.1 kHz | WAV | `data/manifest_train.jsonl` |
 | **Target (L2-ARCTIC)** | `val` | Accent Validation & Tuning | 6 (3M, 3F) | **6,786** | **7.05 h** (25,364.5 s) | 44.1 kHz | WAV | `data/manifest_val.jsonl` |
-| **Target (L2-ARCTIC)** | `test` | Unseen Accent Evaluation | 6 (3M, 3F) | **6,630** | **6.70 h** (24,109.9 s) | 44.1 kHz | WAV | `data/manifest_test.jsonl` |
+| **Target (L2-ARCTIC)** | `test` | Unseen Speaker Evaluation | 6 (3M, 3F) | **6,630** | **6.70 h** (24,109.9 s) | 44.1 kHz | WAV | `data/manifest_test.jsonl` |
 | **Source (LibriSpeech)**| `replay_1000` | Continual Replay Buffer | Multi | **1,000** | **3.61 h** (12,999.7 s) | 16.0 kHz | FLAC | `data/manifest_librispeech_replay_1000.jsonl` |
 | **Source (LibriSpeech)**| `dev-clean` | Pareto Trade-off Tuning | 40 | **2,703** | **5.39 h** (19,396.1 s) | 16.0 kHz | FLAC | `data/manifest_librispeech_dev_clean.jsonl` |
 | **Source (LibriSpeech)**| `test-clean` | Catastrophic Forgetting Test | 40 | **2,620** | **5.40 h** (19,452.5 s) | 16.0 kHz | FLAC | `data/manifest_librispeech_test_clean.jsonl` |
@@ -24,32 +26,47 @@
 
 ## 2. Partitioning Rationale & Methodology
 
-### 2.1 Strict Speaker-Disjoint Splitting (No Acoustic Leakage)
-In Automatic Speech Recognition (ASR) accent adaptation, splitting utterances randomly across splits (`train_test_split`) causes severe **speaker memorization**. Models overfit to individual pitch, vocal tract geometry, and tempo rather than learning generalizable phonetic and acoustic shift patterns.
+### 2.1 Dual-Disjoint Splitting (Speaker- AND Sentence-Disjoint)
+In Automatic Speech Recognition (ASR) accent adaptation, splitting utterances randomly across splits (`train_test_split`) causes severe **speaker memorization**. Furthermore, because CMU ARCTIC / L2-ARCTIC uses a fixed prompt set of 1,132 phonetically balanced sentences, evaluating unseen speakers on **the same prompt sentences** can introduce **language model (LM) prompt memorization** into the decoder.
 
-To evaluate true **accent generalization**, our target splits are strictly **speaker-disjoint**:
-$$\text{Speakers}_{\text{train}} \cap \text{Speakers}_{\text{val}} = \emptyset, \quad \text{Speakers}_{\text{train}} \cap \text{Speakers}_{\text{test}} = \emptyset, \quad \text{Speakers}_{\text{val}} \cap \text{Speakers}_{\text{test}} = \emptyset$$
-All evaluations on Validation and Test sets measure performance on **unseen speakers**.
+To prevent speaker and prompt overlap between adaptation splits, our primary experimental protocol enforces **Dual-Disjoint Partitioning**. This does not establish whether any recording or transcript was present in Whisper pretraining:
+1. **Speaker-Disjoint**:
+   $$\text{Speakers}_{\text{train}} \cap \text{Speakers}_{\text{val}} = \emptyset, \quad \text{Speakers}_{\text{train}} \cap \text{Speakers}_{\text{test}} = \emptyset, \quad \text{Speakers}_{\text{val}} \cap \text{Speakers}_{\text{test}} = \emptyset$$
+2. **Sentence/Prompt-Disjoint**:
+   $$\text{Prompts}_{\text{train}} \cap \text{Prompts}_{\text{val}} = \emptyset, \quad \text{Prompts}_{\text{train}} \cap \text{Prompts}_{\text{test}} = \emptyset, \quad \text{Prompts}_{\text{val}} \cap \text{Prompts}_{\text{test}} = \emptyset$$
 
-### 2.2 Stratified & Orthogonal Balancing across Accents and Genders
-L2-ARCTIC contains 24 non-native speakers across 6 first-language (L1) accents, with exactly 2 males (M) and 2 females (F) per accent. Male and female speakers exhibit major acoustic differences in fundamental frequency ($F_0$) and formant trajectories.
+### 2.2 Rationale for a 70% : 15% : 15% Prompt Split
+Rather than an 80:10:10 split (where a 10% test set contains only ~670 utterances, or ~110 utterances / 6 minutes per accent), we adopt **70% : 15% : 15%**:
+* **Evaluation Budget**: With 70:15:15, `test_dual` has **1,011 utterances (1.02 hours)**, giving approximately 170 sentences per accent. This is a practical allocation, not a universal statistical threshold or a proof of an optimal split.
+* **Training Budget**: 70% of prompts yields **9,411 training utterances (9.35 hours)** across 12 speakers. Convergence and overfitting must be assessed on the validation split.
+* **Set A / Set B Stratification**: The script partitions the 593 Set A and 539 Set B prompts separately, preserving their approximate proportions in each split. This does not by itself guarantee phonetic balance of the resulting subsets:
+  - **Train Prompts**: 792 prompts (415 from Set A, 377 from Set B)
+  - **Val Prompts**: 168 prompts (88 from Set A, 80 from Set B)
+  - **Test Prompts**: 172 prompts (90 from Set A, 82 from Set B)
 
-Our partitioning follows a multi-level stratified design:
-1. **Target Training Set (50% data, 12 speakers)**:
-   - Exactly **1 Male and 1 Female** from each of the 6 accents.
-   - Result: 6 Males and 6 Females. Provides balanced acoustic priors for all target accents without gender bias.
-2. **Validation Set (25% data, 6 speakers)**:
-   - Exactly **1 unseen speaker per accent**.
-   - Gender-balanced globally across the 6 accents (3 Males and 3 Females).
-   - Serves as the benchmark for hyperparameter search (LoRA rank, learning rate, replay ratio) and early stopping without test set snooping.
-3. **Test Set (25% data, 6 speakers)**:
-   - Exactly **1 unseen speaker per accent**.
-   - Gender-balanced globally across the 6 accents (3 Males and 3 Females).
-   - Serves as the final benchmark for target WER gains and PEFT ranking.
+### 2.3 Acoustic vs. LM Generalization Ablation (Seen vs. Unseen Prompts)
+To examine the effect of prompt familiarity, we provide two parallel test sets for the 6 held-out test speakers. These contain different sentences, so differences in linguistic difficulty may also affect WER:
+1. **`manifest_test_dual.jsonl` (Unseen Speakers + Unseen Prompts, 1,011 utts, 1.02 h)**: The primary evaluation benchmark.
+2. **`manifest_test_seen_prompts.jsonl` (Unseen Speakers + Seen Prompts, 4,641 utts, 4.70 h)**: Evaluates whether prompt familiarity alters WER gains on unseen voices.
 
 ---
 
-## 3. Verified Empirical Statistics (L2-ARCTIC Target Domain)
+## 3. Dual-Disjoint Dataset Manifests (Recommended Protocol)
+
+| Split File | Role | Speakers | Prompts Included | Utterances | Audio Duration |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`manifest_train_dual.jsonl`** | Training (PEFT / Full-FT) | 12 (6M, 6F) | 792 Train Prompts | **9,411** | **9.35 h** |
+| **`manifest_val_dual.jsonl`** | Validation & Early Stopping | 6 (3M, 3F) | 168 Val Prompts | **1,007** | **1.02 h** |
+| **`manifest_test_dual.jsonl`** | **Primary Benchmark (Strict)** | 6 (3M, 3F) | 172 Test Prompts | **1,011** | **1.02 h** |
+| **`manifest_test_seen_prompts.jsonl`** | Prompt Ablation Control | 6 (3M, 3F) | 792 Train Prompts | **4,641** | **4.70 h** |
+
+*(Note: The full-speaker manifests `manifest_train.jsonl`, `manifest_val.jsonl`, `manifest_test.jsonl` are also preserved in `data/` for optional speaker-only disjoint comparisons).*
+
+---
+
+## 4. Full Speaker-Only Statistics (L2-ARCTIC Target Domain)
+
+The following counts describe full speaker-only manifests, not the smaller dual-disjoint subsets. Speaker assignments are shared between the two protocols. All six accents occur in training, validation, and test; evaluation holds out speakers rather than entire accents.
 
 ### Table 1: Overall Partition Summary
 
@@ -109,7 +126,7 @@ Our partitioning follows a multi-level stratified design:
 
 ---
 
-## 4. Source Domain (LibriSpeech) Automation & Statistics
+## 5. Source Domain (LibriSpeech) Automation & Statistics
 
 To measure and mitigate **Catastrophic Forgetting** on general native English:
 
@@ -137,51 +154,38 @@ python3 prepare_librispeech.py
 
 ---
 
-## 5. Directory Structure & Relative Path Portability
+## 6. Directory Structure & Relative Path Portability
 
 All manifests in `data/` use **relative paths** starting from the project root directory. The project workspace is laid out as follows:
 
 ```text
-Project/
+whisper-l2arctic-peft/
 ├── data/
-│   ├── manifest_train.jsonl                      # 13,451 lines (L2-ARCTIC Train)
-│   ├── manifest_val.jsonl                        #  6,786 lines (L2-ARCTIC Val)
-│   ├── manifest_test.jsonl                       #  6,630 lines (L2-ARCTIC Test)
+│   ├── manifest_train_dual.jsonl                 #  9,411 lines (Dual Train: 12 spk x 792 prompts, 9.35 hrs)
+│   ├── manifest_val_dual.jsonl                   #  1,007 lines (Dual Val: 6 spk x 168 prompts, 1.02 hrs)
+│   ├── manifest_test_dual.jsonl                  #  1,011 lines (Dual Test: Strict Unseen Spk & Prompt, 1.02 hrs)
+│   ├── manifest_test_seen_prompts.jsonl          #  4,641 lines (Prompt Ablation: 6 spk x 792 prompts, 4.70 hrs)
+│   ├── manifest_train.jsonl                      # 13,451 lines (Speaker-Only Disjoint Train, 13.33 hrs)
+│   ├── manifest_val.jsonl                        #  6,786 lines (Speaker-Only Disjoint Val, 7.05 hrs)
+│   ├── manifest_test.jsonl                       #  6,630 lines (Speaker-Only Disjoint Test, 6.70 hrs)
 │   ├── manifest_librispeech_replay_1000.jsonl    #  1,000 lines (LibriSpeech Replay)
 │   ├── manifest_librispeech_dev_clean.jsonl      #  2,703 lines (LibriSpeech Val)
 │   ├── manifest_librispeech_test_clean.jsonl     #  2,620 lines (LibriSpeech Test)
+│   ├── dual_disjoint_summary.json                # Dual-Disjoint metadata summary
 │   └── split_summary.json
 ├── l2arctic_release_v5.0/                        # 24 Speaker folders (44.1kHz WAV)
-│   ├── ABA/
-│   ├── ...
-│   └── ZHAA/
 ├── librispeech/                                  # 16kHz FLAC audio
-│   ├── replay_1000/                              # 1,000 files
-│   ├── dev-clean/                                # 2,703 files
-│   └── test-clean/                               # 2,620 files
-├── split_l2arctic.py                             # Script to partition L2-ARCTIC
+├── split_l2arctic_dual.py                        # Script to generate Dual-Disjoint manifests
+├── split_l2arctic.py                             # Script to generate Speaker-Only manifests
 ├── prepare_librispeech.py                        # Script to stream & prepare LibriSpeech
-└── DATA_SPLIT_README.md                          # This document
-```
-
-### Sample Manifest Line (Standardized Across All Splits):
-```json
-{
-  "id": "EBVS_arctic_a0001",
-  "audio": "l2arctic_release_v5.0/EBVS/wav/arctic_a0001.wav",
-  "text": "Author of the danger trail Philip Steels etc",
-  "duration": 3.914,
-  "speaker_id": "EBVS",
-  "accent": "Spanish",
-  "gender": "M"
-}
+└── DATA_SPLIT_README.md                          # This documentation
 ```
 
 ---
 
-## 6. DataLoader & Audio Preprocessing for Whisper
+## 7. DataLoader & Audio Preprocessing for Whisper
 
-### 6.1 Audio Resampling (Crucial: 44.1 kHz vs 16.0 kHz)
+### 7.1 Audio Resampling (Crucial: 44.1 kHz vs 16.0 kHz)
 * **L2-ARCTIC**: Audio is recorded at **44.1 kHz**.
 * **LibriSpeech**: Audio is pre-saved at **16.0 kHz**.
 * **Whisper Input Requirement**: Whisper strictly accepts **16.0 kHz single-channel audio**. Always check and resample when loading:
@@ -202,13 +206,16 @@ def load_audio(audio_path, target_sr=16000):
     return waveform.squeeze(0)  # Shape: [T]
 ```
 
-### 6.2 ASR Normalization Rule (WER Computation)
+### 7.2 ASR Normalization Rule (WER Computation)
 Whisper generates mixed-case text with punctuation, whereas L2-ARCTIC ground-truth transcripts contain upper/lower case text with minimal punctuation.  
 **Always apply the official normalizer before WER computation**:
 ```python
-from transformers.models.whisper.english_normalizer import BasicTextNormalizer
-normalizer = BasicTextNormalizer()
+from transformers import WhisperTokenizer
+tokenizer = WhisperTokenizer.from_pretrained("openai/whisper-small")
+normalizer = tokenizer.normalize  # Whisper EnglishTextNormalizer
 
 clean_ref = normalizer(reference_text)
 clean_hyp = normalizer(hypothesis_text)
 ```
+
+Both current evaluators use EnglishTextNormalizer. The older BasicTextNormalizer protocol produces different WER values and must not be mixed with these results.

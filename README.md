@@ -13,11 +13,14 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 | `split_l2arctic.py`, `prepare_librispeech.py` | Speaker-disjoint L2-ARCTIC split and LibriSpeech subsets (see `DATA_SPLIT_README.md`) |
 | `split_l2arctic_dual.py` | Speaker- **and** sentence-disjoint split used for all experiments (train 9,411 / val 1,007 / test 1,011 utts) |
 | `scripts/asr_common.py` | Named eval/train sets, audio loading, Whisper EnglishTextNormalizer, WER with S/D/I and bootstrap CI |
-| `scripts/eval_whisper.py` | Evaluate whisper-small (optionally + PEFT adapter) on named sets |
+| `scripts/eval_whisper.py` | Single resumable CUDA/MPS/CPU evaluator; local/Hub models, optional mergeable PEFT adapter, English reports |
 | `scripts/train_lora.py` | LoRA training (encoder / decoder / both), SpecAugment, early stopping on L2 val WER, source-domain monitoring |
 | `scripts/resample_l2arctic.py` | One-off 44.1 kHz → 16 kHz conversion of L2-ARCTIC |
 | `scripts/colab_restore.sh` | Restore data + previous results on a fresh Colab runtime from Google Drive |
-| `results/<run>/` | `summary.json` (WER, CI, per-accent) and per-utterance hypotheses |
+| `test_eval_whisper.py` | Verification tests for the unified evaluator |
+| `EXPERIMENTS.md`, `EVALUATION_README.md` | English experiment log, Apple M5 baseline reproduction, and offline evaluation instructions |
+| `requirements-eval.txt`, `requirements-eval-lock.txt` | Offline evaluator dependencies and installed B001 package versions |
+| `results/<run>/` | WER, per-accent results, provenance, and per-utterance hypotheses; legacy and current schemas are documented in `EVALUATION_README.md` |
 | `runs/<run>/` | Training config, log and summary (adapter weights are on Drive, not in git) |
 
 Datasets and adapter weights are not in the repository.
@@ -34,16 +37,16 @@ Datasets and adapter weights are not in the repository.
 
 ```bash
 # baseline
-python3 scripts/eval_whisper.py --sets l2_val l2_test ls_dev ls_test --out_dir results/baseline_whisper-small
+python3 scripts/eval_whisper.py --sets l2_val l2_test ls_dev ls_test --out_dir results/baseline_unified
 
 # LoRA (encoder-only, SpecAugment)
 python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr5e-5_sa --lora_scope encoder --spec_augment \
     --rank 32 --alpha 64 --lr 5e-5
 python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr5e-5_sa/best --sets l2_val ls_dev \
-    --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa
+    --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa_eval
 ```
 
-Environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21.
+Historical training environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21. Training remains CUDA-oriented. For local evaluation dependencies, install `requirements-eval.txt`; install a compatible `peft` package additionally when loading unmerged adapters.
 
 ## Results so far (WER %, dev sets)
 
@@ -57,3 +60,30 @@ Environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21.
 | LoRA enc, r32, lr 5e-5, SA | 2.15% | **9.82** | **3.72** |
 
 Baseline test: L2 test 15.33, LS test 3.39.
+
+## Independent Apple M5 baseline reproduction
+
+An additional unadapted Whisper-small run on Apple M5 (MPS, FP32, batch size 8)
+obtained **15.299%** L2 dual test WER and **3.385%** LibriSpeech test-clean WER.
+Its outputs are in `results/baseline_whisper_small/` (underscores), separate from
+the existing L4 baseline in `results/baseline_whisper-small/` (hyphen).
+See [EXPERIMENTS.md](EXPERIMENTS.md) for exact counts, settings, limitations,
+and the relationship between the two runs. The small differences are not averaged;
+existing LoRA comparisons retain the GPU baseline. Use one consistent evaluation
+protocol for the final comparison across adaptation methods.
+
+All new evaluations use the same `scripts/eval_whisper.py` entry point. For local inference and resumption on CUDA, Apple Silicon, or CPU, follow
+[EVALUATION_README.md](EVALUATION_README.md). These evaluator requirements are
+separate from the Colab training environment above.
+
+## Local development
+
+Work from the cloned repository root (`whisper-l2arctic-peft/` on this Mac). The local `data/`, `l2arctic_release_v5.0/`, `librispeech/`, `models/`, and `.venv/` directories are already available there and are ignored by Git. They are not uploaded with code or results. Activate the migrated environment with `source .venv/bin/activate`.
+
+```bash
+python -m unittest -v test_eval_whisper.py
+python scripts/eval_whisper.py --sets l2_test ls_test --max_samples 2 \
+  --out_dir results/smoke_local
+```
+
+Use a new result directory for each experiment. Historical result directories are kept for provenance.

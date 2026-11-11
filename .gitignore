@@ -1,22 +1,29 @@
-# Datasets (restore from Google Drive: scripts/colab_restore.sh)
+.venv/
+__pycache__/
+.DS_Store
+
+# Local datasets and downloaded base models
 data/
 l2arctic_release_v5.0/
 librispeech/
+models/
 *.wav
 *.flac
 *.tar
+*.tar.gz
 *.zip
 
-# Model weights (adapter weights are backed up on Drive)
+# Model and optimizer weights
 *.safetensors
 *.bin
 *.pt
+*.pth
 *.ckpt
 
-# Logs / caches
+# Local caches and diagnostics
 logs/
-__pycache__/
 *.pyc
 .ipynb_checkpoints/
-.DS_Store
 .vscode/
+/results/smoke_*/
+/18781_Proposal.pdf
