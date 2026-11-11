@@ -1,0 +1,61 @@
+{
+  "config": {
+    "model": "openai/whisper-small",
+    "adapter": "runs/lora_enc_r32_lr2e-4_sa/best",
+    "sets": [
+      "l2_val",
+      "ls_dev"
+    ],
+    "out_dir": "results/lora_enc_r32_lr2e-4_sa",
+    "batch_size": 64,
+    "num_beams": 1,
+    "dtype": "float16",
+    "num_workers": 8,
+    "max_samples": null,
+    "gpu": "NVIDIA L4",
+    "normalizer": "whisper EnglishTextNormalizer",
+    "decoding": "greedy"
+  },
+  "results": {
+    "l2_val": {
+      "wer": 10.288019724307969,
+      "words": 8923,
+      "sub": 751,
+      "del": 65,
+      "ins": 102,
+      "ci95": [
+        9.450858296269852,
+        11.127304657729564
+      ],
+      "per_accent": {
+        "Arabic": 10.31,
+        "Hindi": 8.41,
+        "Korean": 7.46,
+        "Mandarin": 14.18,
+        "Spanish": 11.56,
+        "Vietnamese": 9.81
+      },
+      "utts": 1007,
+      "audio_hours": 1.023,
+      "long_form_utts": 0,
+      "decode_sec": 23.7,
+      "rtf": 0.00645
+    },
+    "ls_dev": {
+      "wer": 4.246505346910471,
+      "words": 54798,
+      "sub": 1786,
+      "del": 273,
+      "ins": 268,
+      "ci95": [
+        4.020855666932504,
+        4.4923227455044605
+      ],
+      "utts": 2703,
+      "audio_hours": 5.388,
+      "long_form_utts": 9,
+      "decode_sec": 86.6,
+      "rtf": 0.00446
+    }
+  }
+}

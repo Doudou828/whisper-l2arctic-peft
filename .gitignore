@@ -1,0 +1,22 @@
+# Datasets (restore from Google Drive: scripts/colab_restore.sh)
+data/
+l2arctic_release_v5.0/
+librispeech/
+*.wav
+*.flac
+*.tar
+*.zip
+
+# Model weights (adapter weights are backed up on Drive)
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# Logs / caches
+logs/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+.vscode/

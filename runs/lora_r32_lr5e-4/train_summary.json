@@ -1,0 +1,26 @@
+{
+  "method": "lora",
+  "rank": 32,
+  "alpha": 64,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "out_proj",
+    "fc1",
+    "fc2"
+  ],
+  "lr": 0.0005,
+  "train_fraction": 1.0,
+  "train_utts": 9411,
+  "trainable_params": 12976128,
+  "total_params": 254711040,
+  "trainable_pct": 5.094,
+  "steps_run": 800,
+  "best_step": 0,
+  "best_val_wer": 11.297,
+  "step0_val_wer": 11.297,
+  "train_time_sec": 1059.5,
+  "peak_gpu_mem_gb": 14.7,
+  "gpu": "NVIDIA L4"
+}
