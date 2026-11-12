@@ -13,11 +13,12 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 | `split_l2arctic.py`, `prepare_librispeech.py` | Speaker-disjoint L2-ARCTIC split and LibriSpeech subsets (see `DATA_SPLIT_README.md`) |
 | `split_l2arctic_dual.py` | Speaker- **and** sentence-disjoint split used for all experiments (train 9,411 / val 1,007 / test 1,011 utts) |
 | `scripts/asr_common.py` | Named eval/train sets, audio loading, Whisper EnglishTextNormalizer, WER with S/D/I and bootstrap CI |
-| `scripts/eval_whisper.py` | Single resumable CUDA/MPS/CPU evaluator; local/Hub models, optional mergeable PEFT adapter, English reports |
+| `scripts/eval_whisper.py` | Single resumable CUDA/MPS/CPU evaluator; local/Hub models, mergeable PEFT adapters or shallow soft prompts, English reports |
 | `scripts/train_lora.py` | LoRA training (encoder / decoder / both), SpecAugment, early stopping on L2 val WER, source-domain monitoring |
+| `scripts/train_soft_prompt.py`, `scripts/soft_prompt.py`, `scripts/training_checkpoint.py` | MPS/CUDA/CPU shallow decoder-input soft prompt training, power-loss recovery, and automatic matched baseline/adapted evaluation |
 | `scripts/resample_l2arctic.py` | One-off 44.1 kHz → 16 kHz conversion of L2-ARCTIC |
 | `scripts/colab_restore.sh` | Restore data + previous results on a fresh Colab runtime from Google Drive |
-| `test_eval_whisper.py` | Verification tests for the unified evaluator |
+| `test_eval_whisper.py`, `test_soft_prompt.py` | Evaluation, prompt-gradient, label-alignment, save/reload, and cached-decoding checks |
 | `EXPERIMENTS.md`, `EVALUATION_README.md` | English experiment log, Apple M5 baseline reproduction, and offline evaluation instructions |
 | `requirements-eval.txt`, `requirements-eval-lock.txt` | Offline evaluator dependencies and installed B001 package versions |
 | `results/<run>/` | WER, per-accent results, provenance, and per-utterance hypotheses; legacy and current schemas are documented in `EVALUATION_README.md` |
@@ -54,7 +55,88 @@ python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr5e-5_sa/best --set
     --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa_eval
 ```
 
-Historical training environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21. Training remains CUDA-oriented. For local evaluation dependencies, install `requirements-eval.txt`; install a compatible `peft` package additionally when loading unmerged adapters.
+Historical LoRA training environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21. The LoRA trainer remains CUDA-oriented. For local evaluation and soft prompt dependencies, install `requirements-eval.txt`; install a compatible `peft` package additionally when loading unmerged adapters.
+
+### Strict soft prompt tuning on Apple Silicon
+
+The soft prompt trainer uses the local `requirements-eval.txt` environment
+(Transformers **4.57.1**). Only 20 continuous decoder-input vectors are trained:
+`SOT → soft vectors → English → transcribe → no-timestamps → transcript`.
+The encoder, decoder, positional embeddings and output vocabulary remain frozen.
+This is shallow input prompt tuning, with **15,360** trainable parameters for
+Whisper-small; it does not add per-layer key/value prefixes. The embedding width
+remains 768; the decoder sequence gains 20 positions.
+
+```bash
+.venv/bin/python -u scripts/train_soft_prompt.py \
+  --out-dir runs/soft_prompt_decoder_p20_lr1e-3_mps \
+  --device auto --num-tokens 20 --lr 1e-3 --epochs 3 \
+  --batch-size 4 --grad-accum 4 --eval-batch-size 8 --warmup-steps 50
+```
+
+This first configuration uses FP32, AdamW, no weight decay, gradient clipping at
+1.0, and a cosine learning-rate schedule after warmup. It uses all 9,411 training
+utterances and selects the best of three epochs by WER on all 1,007 validation
+utterances. The frozen backbone stays in evaluation mode, without dropout or
+SpecAugment. Trainable vectors are initialized from seeded random pretrained text
+embeddings. Only transcript/EOS targets contribute to training loss.
+
+At the end, the trainer automatically evaluates a fresh unadapted baseline and
+the best soft prompt on `l2_test` and `ls_test` through the existing evaluator.
+Both use `max_new_tokens=424`, leaving room for 20 prompt and four control tokens
+within Whisper's 448 decoder positions. The historical 440-token baseline is
+preserved. Target gain and source forgetting are written to the adapted run's
+English `RESULTS.md` and `summary.json` under `results/`.
+
+`--device auto` selects CUDA, then MPS, then CPU. Choose `--device cuda` or
+`--device mps` explicitly as needed. Optimizer state is restored onto the selected
+device, so a run can resume on another supported device.
+
+`runs/<name>/log.jsonl` contains step losses and epoch validation WER;
+`best/` stores the selected prompt, `last/` points to resumable state, and
+`checkpoints/` keeps two checksummed, durable snapshots. Checkpoints publish
+atomically every 10 optimizer updates and before validation. If power fails while
+a save is in progress, training resumes from the most recent intact snapshot;
+up to 10 updates may be repeated. Cached validation predictions are reused.
+Validation caches in new runs record the prompt and evaluation inputs; after a
+fallback to different weights, incompatible caches are preserved separately and
+validation is recomputed.
+`train_summary.json` is written after training (status `complete` after both
+test-set evaluations).
+
+Formal soft prompt runs automatically update the comparison table in
+`EXPERIMENTS.md` at launch and after completion, including the selected validation
+WER, two test WERs, target gain, source forgetting and training time. Individual
+run details remain in their existing `runs/` and `results/` directories.
+
+Resume with saved hyperparameters and no need to reconstruct the original
+training command:
+
+```bash
+.venv/bin/python -u scripts/train_soft_prompt.py \
+  --resume-run runs/soft_prompt_decoder_p20_lr1e-3_mps --device mps
+```
+
+Omit `--device` to use the saved device, or set it to `cuda` or `mps` to resume
+there. When moving to another machine, copy the entire run directory (including
+`checkpoints/`), prepare the same data and base model, and use `--model` if its
+local path changed. Model and manifest content hashes must match; Transformers
+4.57.1 is required. Install a CUDA-capable PyTorch build on NVIDIA machines.
+Device changes are recorded in `sessions.jsonl` and may produce numerical
+differences. All devices currently use FP32. A run lock prevents two trainers
+from writing the same directory. Change
+hyperparameters only in a new output directory and select using validation WER,
+not test WER.
+
+Ctrl+C or SIGTERM saves after the current optimizer update. After a hard power
+loss, restart the command above manually; this does not install an OS startup
+service. On a Mac, keep the lid open and optionally wrap the command in
+`caffeinate -i` to prevent idle sleep.
+
+Git stores training configuration, logs, validation metrics and final evaluation
+reports. Checkpoint weights, `best/` and `last/` pointers, and `checkpoints/`
+snapshots remain local; restore the complete run directory separately before
+resuming or evaluating a prompt from a fresh clone.
 
 ## Results so far (WER %, dev sets)
 
@@ -95,7 +177,7 @@ configurations remain tracked. Generated manifests under `data/` are local;
 teammates regenerate them using the preparation scripts and fixed seed.
 
 ```bash
-python -m unittest -v test_eval_whisper.py
+python -m unittest -v test_eval_whisper.py test_soft_prompt.py
 python scripts/eval_whisper.py --sets l2_test ls_test --max_samples 2 \
   --out_dir results/smoke_local
 ```

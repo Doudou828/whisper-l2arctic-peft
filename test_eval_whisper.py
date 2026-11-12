@@ -128,6 +128,22 @@ class EvaluationTests(unittest.TestCase):
         self.assertNotIn("decoder_input_ids", model.args)
         self.assertNotIn("prompt_ids", model.args)
 
+    def test_generation_limit_uses_native_output_without_decoder_prefix(self):
+        import torch
+        from types import SimpleNamespace
+
+        processor = SimpleNamespace(
+            tokenizer=SimpleNamespace(eos_token_id=99),
+            feature_extractor=lambda *a, **k: SimpleNamespace(
+                input_features=torch.zeros(2, 80, 3000), attention_mask=torch.ones(2, 3000)),
+            batch_decode=lambda *a, **k: ["limited", "ended"],
+        )
+        # Whisper removes the input prefix and EOS; shorter members are EOS-padded.
+        model = SimpleNamespace(generate=lambda **k: torch.tensor([[1, 2, 3, 4], [1, 2, 99, 99]]))
+        _, warnings = transcribe_batch(model, processor, [np.zeros(16000)] * 2,
+                                       torch, "cpu", torch.float32, 1, 4)
+        self.assertEqual(warnings, [True, False])
+
 
 if __name__ == "__main__":
     unittest.main()

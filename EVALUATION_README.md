@@ -92,6 +92,31 @@ The loader merges supported adapters for inference and records adapter configura
 
 New summaries use `protocol` and `datasets` fields, with canonical dataset names such as `l2_test_dual`. The original GPU `summary.json` files use a legacy `config`/`results` schema and are preserved. Automatic comparison requires the new schema; use a new output directory to establish a baseline under the unified protocol rather than overwriting historical results. Bootstrap 95% WER intervals (1,000 utterance resamples, seed 18781) are included in newly evaluated dataset metrics.
 
+Custom shallow input prompts trained by `scripts/train_soft_prompt.py` use
+`--soft-prompt`, rather than the merge-based `--adapter` path:
+
+```bash
+python scripts/eval_whisper.py --offline --device mps --dtype float32 \
+  --sets l2_test ls_test --batch-size 8 --max-new-tokens 424 \
+  --output-dir results/baseline_whisper-small_mps_fp32_tokens424
+python scripts/eval_whisper.py --offline --device mps --dtype float32 \
+  --soft-prompt runs/soft_prompt_decoder_p20_lr1e-3_mps/best \
+  --sets l2_test ls_test --batch-size 8 --max-new-tokens 424 \
+  --run-name soft_prompt_decoder_p20_lr1e-3_mps \
+  --output-dir results/soft_prompt_decoder_p20_lr1e-3_mps \
+  --baseline-summary results/baseline_whisper-small_mps_fp32_tokens424/summary.json
+```
+
+The trainer runs both commands automatically unless `--skip-final-evaluation`
+is selected. Training and resume support CUDA, MPS, or CPU; `--device auto`
+prefers CUDA, then MPS. Resume after interruption with `--resume-run runs/<name>`.
+For a 20-vector prompt, 424 new tokens plus the prompt and controls
+fit within 448 positions. Both models must use this same limit for comparison.
+The evaluator verifies the base-model hashes in the prompt configuration and
+records hashes of the prompt configuration and weights. Native generation inserts
+the same input prompt at the start of every long-form segment. No target
+transcripts are supplied at inference.
+
 Comparisons use percentage points: `target_gain_pp = baseline_target_WER - adapted_target_WER`; `source_forgetting_pp = adapted_source_WER - baseline_source_WER`. Manifest hashes, normalization, and key decoding settings are checked for consistency.
 
 ## Verification

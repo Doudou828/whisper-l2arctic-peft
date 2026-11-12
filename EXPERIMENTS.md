@@ -1,5 +1,149 @@
 # Experiment log
 
+## P001 — Shallow decoder-input soft prompt (Apple M5)
+
+- Status: **Completed; full predictions and error counts independently verified.**
+  Launch date: November 11, 2026. Run: `runs/soft_prompt_decoder_p20_lr1e-3_mps/`.
+- Method: 20 learned vectors after SOT and before English/task controls, at the
+  decoder input only. No per-layer key/value prefixes. All 241,734,912 original
+  parameters are frozen; only **15,360** prompt parameters are trained (0.00635%
+  of the base-model parameter count).
+- Training: full dual training split (9,411 utterances, about 9.35 hours);
+  validation: full dual validation split (1,007 utterances). Speaker and prompt
+  separation follow `DATA_SPLIT_README.md`.
+- Apple M5 16 GB, MPS FP32; microbatch 4, gradient accumulation 4, effective
+  batch 16; 3 epochs, 589 updates per epoch, 1,767 updates total.
+- AdamW, learning rate 1e-3, warmup 50 updates, cosine decay to 0.1 of initial
+  rate, weight decay 0, gradient clipping 1.0, seed 18781. Frozen backbone in
+  evaluation mode; no SpecAugment/dropout. Seeded text-embedding initialization.
+- Select the best epoch using validation corpus WER only. Checksummed snapshots
+  are published every 10 updates and around validation; `last/` points to the
+  newest durable training state and one previous complete snapshot is retained.
+- After training: automatically evaluate a matched original baseline and the
+  selected prompt on all 1,011 L2 dual test and 2,620 LibriSpeech test-clean
+  utterances. English normalization, greedy English transcription, FP32 batch 8,
+  independent recordings and native long-form decoding. Both use a **424-token**
+  generation budget; B001's 440-token outputs are retained as historical results.
+- Matched baseline output: `results/baseline_whisper-small_mps_fp32_tokens424/`.
+  Adapted output: `results/soft_prompt_decoder_p20_lr1e-3_mps/`. The latter's
+  generated `RESULTS.md` records WER, target gain and source forgetting in
+  percentage points; `summary.json` includes S/D/I, confidence intervals,
+  per-accent results and provenance.
+- Training summary records duration, validation history in `log.jsonl`, prompt
+  checkpoint size and maximum MPS allocation **observed after updates**. This
+  allocation is not the true memory peak or total unified-memory use. Frozen
+  backbone fingerprints are compared before and after training.
+- Verification before launch: 11 automated tests passed; a real MPS smoke run
+  completed training, saving and validation. Smoke WER is not a project result.
+  An initial diagnostic with prompts after all control tokens was discarded
+  after it disrupted generation; the formal run uses the placement above.
+
+The initial process used a 100-update interval. It was restarted from step 100
+with the same training hyperparameters to enable atomic snapshots every 10
+updates; session metadata records the restart. A few updates beyond the old
+checkpoint were repeated. Reproduce using the soft prompt command in `README.md`;
+use `--resume-run runs/soft_prompt_decoder_p20_lr1e-3_mps --save-every 10`
+after interruption of this legacy-config run. Later hyperparameter runs must have new output directories and
+be selected using validation data. This is a single-seed first configuration,
+not a completed hyperparameter search.
+
+### P001 completed results
+
+The selected prompt is from **epoch 2**, chosen by validation WER alone. Validation
+WER was 10.489746%, 10.400090%, and 12.081139% at epochs 1, 2, and 3 respectively.
+The final epoch reduced average teacher-forcing loss but worsened generation WER;
+its checkpoint was not used for test evaluation.
+
+| Model | L2 dual test WER (%) | LS test-clean WER (%) | Target gain (pp) | Source forgetting (pp) |
+|---|---:|---:|---:|---:|
+| Matched original Whisper-small, 424-token limit | 15.298549 | 3.385068 | — | — |
+| P001 soft prompt, lr 1e-3, best epoch 2 | 13.470699 | 3.424670 | 1.827850 | 0.039602 |
+
+All 1,011 L2 and 2,620 LibriSpeech predictions were verified against manifest IDs
+and references. Independent JiWER recomputation reproduced WER and S/D/I exactly:
+L2 N=9,027, S=975, D=80, I=161; LibriSpeech N=53,027, S=1,378, D=223, I=215.
+All nine LibriSpeech recordings longer than 30 seconds were decoded in full.
+Neither domain recorded generation-limit warnings. The matched 424-token baseline
+has the same WER as B001, but remains a separate measured run.
+
+Training updates took 10,013.40 seconds (2.781 hours), and validation took
+1,131.46 seconds (18.86 minutes). The selected prompt weights occupy 61,528 bytes.
+Maximum MPS allocation observed after an update was 995,678,976 bytes (0.927 GiB);
+this is not a true peak or total process memory measurement. Frozen-backbone
+fingerprints matched exactly before and after training. These results show target
+improvement with a small measured source degradation for this run; they do not
+establish statistical significance or robustness across seeds.
+
+Full metrics, per-accent results and bootstrap intervals are in
+`results/soft_prompt_decoder_p20_lr1e-3_mps/RESULTS.md` and `summary.json`.
+
+## P002 — Lower learning rate, shallow soft prompt (Apple M5)
+
+- Status: **Completed; full predictions, provenance and error counts independently verified.**
+- Run: `runs/soft_prompt_decoder_p20_lr5e-4_mps/`.
+- Change from P001: learning rate **5e-4**, reduced from 1e-3. This choice is based
+  on P001's validation-WER deterioration in epoch 3, not on test-set ranking.
+- Start from the same original Whisper-small and the same seeded prompt
+  initialization; do not continue optimizing the P001 adapted checkpoint.
+- Keep P001's 20 prompt vectors, seed 18781, training/validation data, FP32 MPS,
+  effective batch 16 (4 x 4), 3 epochs, 50 warmup updates, AdamW, no weight decay,
+  gradient clipping, cosine schedule and frozen-backbone mode unchanged.
+- Checkpoint every 10 updates. Select the best epoch using full validation WER.
+- Reuse the already completed matching 424-token baseline through checked resume;
+  evaluate P002 on both test domains after training. Do not rerun baseline audio
+  inference or overwrite P001's results.
+- The trainer automatically writes `RESULTS.md`, `summary.json`, per-utterance
+  predictions and the run comparison table in this document after completion.
+
+```bash
+.venv/bin/python -u scripts/train_soft_prompt.py \
+  --out-dir runs/soft_prompt_decoder_p20_lr5e-4_mps \
+  --device mps --num-tokens 20 --lr 5e-4 --epochs 3 \
+  --batch-size 4 --grad-accum 4 --eval-batch-size 8 --warmup-steps 50 \
+  --save-every 10
+```
+
+Recovery verification: 13 automated tests passed, including damaged-snapshot
+fallback and exact optimizer/scheduler continuation. A fresh CPU smoke run saved
+versioned snapshots, selected a best prompt and generated a summary; the unified
+evaluator loaded its `best/` pointer successfully. The smoke run was also reloaded
+on MPS after its two training updates had completed. CUDA is supported by the
+device-selection and checkpoint-loading code but has not been exercised on this
+Mac. Smoke metrics are excluded from formal results.
+
+### P002 completed results
+
+The selected prompt is from **epoch 2**. Full validation WER was 10.534574%,
+10.433711%, and 10.456125% at epochs 1, 2, and 3. All 1,007 validation records
+were included at each epoch. P001 remains the selected configuration because its
+best validation WER (10.400090%) is lower; test rankings do not select the run.
+
+| Model | L2 dual test WER (%) | LS test-clean WER (%) | Target gain (pp) | Source forgetting (pp) |
+|---|---:|---:|---:|---:|
+| Matched original Whisper-small, 424-token limit | 15.298549 | 3.385068 | — | — |
+| P002 soft prompt, lr 5e-4, best epoch 2 | 13.958126 | 3.424670 | 1.340423 | 0.039602 |
+
+Independent JiWER recomputation verified all 1,011 L2 and 2,620 LibriSpeech
+predictions, with exact manifest IDs, references and audio paths. Error counts:
+L2 N=9,027, S=993, D=84, I=183; LibriSpeech N=53,027, S=1,394, D=213, I=209.
+All nine LibriSpeech recordings longer than 30 seconds were included. Neither
+domain had generation-limit warnings. Base-model hashes, manifests and decoding
+settings match P001 and the 424-token baseline. The two prompts have identical
+aggregate LS WER but different S/D/I counts and predictions.
+
+Training updates took 10,906.13 seconds (3.029 hours); validation took 1,062.44
+seconds (17.71 minutes). Final L2/LS evaluation took 329.51/1,435.99 seconds.
+The selected prompt weights occupy 61,528 bytes. Maximum MPS allocation observed
+after an update was 996,203,264 bytes (0.928 GiB); this is neither the true peak
+nor total unified-memory/process use. Frozen-backbone fingerprints matched before
+and after training. Both runs use one seed, so these measurements do not establish
+a statistically reliable ordering across seeds.
+
+The formal runs predate validation-cache metadata. Their complete validation
+outputs, checkpoint selection and final prompt hashes were independently checked.
+Future/resumed runs also check prompt and data provenance before reusing a
+validation cache. All 15 evaluator/prompt/checkpoint unit tests passed before merge.
+
 ## B001 — Original Whisper-small baseline (Apple M5 reproduction)
 
 - Status: **Completed; full results verified.**
@@ -114,3 +258,16 @@ The unified evaluator also accepts unmerged LoRA checkpoints through `--adapter`
 Data, local models, and the Python environment were moved into the cloned `whisper-l2arctic-peft/` development directory. The two evaluation entry points were consolidated into `scripts/eval_whisper.py`; there is no separate root-level evaluator. Commands above use the unified entry point. The original B001 prediction, metric, configuration, and log files retain their measured values and historical model paths. English Markdown reports were regenerated from saved summaries without rerunning the full baseline.
 
 Migration validation passed: eight automated tests, all local manifest audio paths, matching IDs and raw references across both baseline runs, independent recomputation of saved B001 error counts, real MPS inference and resumption on two utterances per domain, and loading/merging an untrained zero-update LoRA adapter. Adapter verification used PEFT 0.21.2; no fine-tuning was performed. Smoke outputs are local diagnostics and are excluded from Git.
+
+<!-- soft-prompt-results:start -->
+## Soft prompt run comparison (automatically updated)
+
+All runs select checkpoints by validation WER. Test results are descriptive;
+hyperparameter runs are selected by validation WER, not by test performance.
+These are single-seed experiments. Gains and forgetting are percentage points.
+
+| Run | LR | Status | Best epoch | Val WER (%) | L2 test WER (%) | LS test WER (%) | Target gain (pp) | Forgetting (pp) | Training hours |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| soft_prompt_decoder_p20_lr1e-3_mps | 0.001 | complete | 2 | 10.400 | 13.471 | 3.425 | 1.828 | 0.040 | 2.781 |
+| soft_prompt_decoder_p20_lr5e-4_mps | 0.0005 | complete | 2 | 10.434 | 13.958 | 3.425 | 1.340 | 0.040 | 3.029 |
+<!-- soft-prompt-results:end -->

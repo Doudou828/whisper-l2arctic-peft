@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resumable Whisper evaluation on CUDA, MPS, or CPU, with optional merged PEFT adapters."""
+"""Resumable Whisper evaluation on CUDA/MPS/CPU with PEFT adapters or shallow soft prompts."""
 
 import argparse
 from collections import defaultdict
@@ -158,10 +158,11 @@ def transcribe_batch(model, processor, audios, torch, device, dtype, beams, max_
         )
     token_lists = tokens.cpu().tolist()
     texts = processor.batch_decode(token_lists, skip_special_tokens=True)
-    # The four prefix tokens are SOT, English, transcribe, no-timestamps.
+    # Native Whisper generation (Transformers 4.57) removes decoder-input
+    # tokens and EOS. Padding for shorter batch members still uses EOS.
     warnings = [
-        not long_form and len(ids) >= max_tokens + 4
-        and processor.tokenizer.eos_token_id not in ids[4:]
+        not long_form and len(ids) >= max_tokens
+        and processor.tokenizer.eos_token_id not in ids
         for ids in token_lists
     ]
     return texts, warnings
@@ -302,6 +303,11 @@ def write_markdown(path, summary):
         "", "| Dataset | Domain | Utterances | Audio hours | Reference words | S | D | I | WER (%) | Evaluation minutes | RTF |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    if "soft_prompt_path" in protocol:
+        lines[5:5] = [
+            f"- Adaptation: shallow decoder-input soft prompt; {protocol['num_virtual_tokens']} learned vectors after SOT, before the language/task controls; frozen backbone.",
+            f"- Soft prompt checkpoint: `{protocol['soft_prompt_path']}` (hashes recorded in summary.json).",
+        ]
     for name, metrics in summary["datasets"].items():
         lines.append(
             f"| {name} | {metrics['domain']} | {metrics['utterances']} | {metrics['audio_hours']:.3f} "
@@ -339,7 +345,9 @@ def parse_args():
     local_model = ROOT / "models/whisper-small"
     parser.add_argument("--model", default=str(local_model) if local_model.is_dir() else "openai/whisper-small",
                         help="Local complete Whisper checkpoint or Hugging Face model ID")
-    parser.add_argument("--adapter", type=Path, help="Local mergeable PEFT adapter; prompt/prefix adapters are not supported yet")
+    adaptation = parser.add_mutually_exclusive_group()
+    adaptation.add_argument("--adapter", type=Path, help="Local mergeable PEFT adapter")
+    adaptation.add_argument("--soft-prompt", type=Path, help="Local shallow decoder-input soft prompt checkpoint")
     parser.add_argument("--offline", action="store_true", help="Do not download a Hugging Face model; use local files/cache only")
     parser.add_argument("--datasets", "--sets", nargs="+", choices=DATASETS,
                         type=lambda name: DATASET_ALIASES.get(name, name),
@@ -412,6 +420,7 @@ def main():
     model_files = sorted({*args.model.glob("*.json"), *args.model.glob("*.safetensors"), *args.model.glob("merges.txt")})
     if not any(path.suffix == ".safetensors" for path in model_files):
         raise SystemExit("Expected local safetensors weights; use the downloaded models/whisper-small directory")
+    base_hashes = {p.name: sha256(p) for p in model_files}
     adapter_protocol = {}
     if args.adapter:
         args.adapter = args.adapter.resolve()
@@ -430,8 +439,24 @@ def main():
             "adapter_path": str(args.adapter),
             "adapter_sha256": {p.name: sha256(p) for p in adapter_files},
         }
+    if args.soft_prompt:
+        args.soft_prompt = args.soft_prompt.resolve()
+        from scripts.training_checkpoint import resolve_checkpoint
+        args.soft_prompt = resolve_checkpoint(args.soft_prompt, training=False)
+        prompt_config_path = args.soft_prompt / "soft_prompt_config.json"
+        prompt_weights_path = args.soft_prompt / "soft_prompt.safetensors"
+        prompt_config = json.loads(prompt_config_path.read_text())
+        if prompt_config.get("base_model_sha256") != base_hashes:
+            raise SystemExit("Soft prompt was trained with different base-model files")
+        if args.max_new_tokens + prompt_config["num_virtual_tokens"] + 4 > 448:
+            raise SystemExit("Soft prompt plus generation exceeds the decoder context; reduce --max-new-tokens for both baseline and adapted evaluation")
+        adapter_protocol = {
+            "soft_prompt_path": str(args.soft_prompt),
+            "soft_prompt_sha256": {p.name: sha256(p) for p in [prompt_config_path, prompt_weights_path]},
+            "num_virtual_tokens": prompt_config["num_virtual_tokens"],
+        }
     protocol = {
-        "model_path": str(args.model), "model_sha256": {p.name: sha256(p) for p in model_files},
+        "model_path": str(args.model), "model_sha256": base_hashes,
         "manifests": {name: {"sha256": sha256(path), "file": path.name, "selected_utterances": len(rows[name])} for name, path in manifests.items()},
         "normalizer": args.normalizer, "num_beams": args.num_beams,
         "max_new_tokens": args.max_new_tokens, "max_samples": args.max_samples,
@@ -449,7 +474,7 @@ def main():
         stored_protocol = json.loads(config_path.read_text())["protocol"]
         # Allow relocation only: model, adapter, and manifest content hashes must still match.
         def content_protocol(value):
-            return {key: val for key, val in value.items() if key not in {"model_path", "adapter_path"}}
+            return {key: val for key, val in value.items() if key not in {"model_path", "adapter_path", "soft_prompt_path"}}
         if content_protocol(stored_protocol) != content_protocol(protocol):
             raise SystemExit("Resume configuration changed; use a new output directory.")
         protocol = stored_protocol  # Preserve the paths recorded by the original run.
@@ -498,6 +523,9 @@ def main():
         if not hasattr(model, "merge_and_unload"):
             raise SystemExit("This PEFT adapter cannot be merged; dedicated loading/generation support is required")
         model = model.merge_and_unload().eval()
+    if args.soft_prompt:
+        from scripts.soft_prompt import load_soft_prompt
+        model = load_soft_prompt(model, args.soft_prompt).eval()
     summary["model_parameters"] = sum(p.numel() for p in model.parameters())
     summary["model_load_seconds"] = time.perf_counter() - started
     normalizer = (

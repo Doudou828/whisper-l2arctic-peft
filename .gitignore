@@ -39,6 +39,9 @@ checkpoint-*/
 *.pth
 *.ckpt
 *.onnx
+*.tmp
+.training.lock
+.experiment-log.lock
 *.npy
 *.npz
 
@@ -58,4 +61,7 @@ tensorboard/
 .vscode/
 .DS_Store
 /results/smoke_*/
+/runs/smoke_*/
+/runs/*/last/
+/runs/*/best/
 /18781_Proposal.pdf

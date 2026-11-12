@@ -1,0 +1,157 @@
+{
+  "utterances": 1011,
+  "audio_hours": 1.0242820420760896,
+  "reference_words": 9027,
+  "hits": 7815,
+  "substitutions": 1125,
+  "deletions": 87,
+  "insertions": 169,
+  "wer_percent": 15.298548798050293,
+  "generation_limit_warnings": 0,
+  "wer_ci95": [
+    14.22564978488671,
+    16.43887354816458
+  ],
+  "by_accent": {
+    "Arabic": {
+      "utterances": 151,
+      "audio_hours": 0.13576567775258253,
+      "reference_words": 1336,
+      "hits": 1085,
+      "substitutions": 232,
+      "deletions": 19,
+      "insertions": 54,
+      "wer_percent": 22.82934131736527,
+      "generation_limit_warnings": 0
+    },
+    "Hindi": {
+      "utterances": 172,
+      "audio_hours": 0.1418399470899471,
+      "reference_words": 1539,
+      "hits": 1447,
+      "substitutions": 87,
+      "deletions": 5,
+      "insertions": 14,
+      "wer_percent": 6.887589343729695,
+      "generation_limit_warnings": 0
+    },
+    "Korean": {
+      "utterances": 172,
+      "audio_hours": 0.14596043083900226,
+      "reference_words": 1539,
+      "hits": 1444,
+      "substitutions": 87,
+      "deletions": 8,
+      "insertions": 11,
+      "wer_percent": 6.887589343729695,
+      "generation_limit_warnings": 0
+    },
+    "Mandarin": {
+      "utterances": 172,
+      "audio_hours": 0.19544484126984127,
+      "reference_words": 1535,
+      "hits": 1275,
+      "substitutions": 241,
+      "deletions": 19,
+      "insertions": 22,
+      "wer_percent": 18.371335504885995,
+      "generation_limit_warnings": 0
+    },
+    "Spanish": {
+      "utterances": 172,
+      "audio_hours": 0.20844060216679267,
+      "reference_words": 1539,
+      "hits": 1416,
+      "substitutions": 117,
+      "deletions": 6,
+      "insertions": 16,
+      "wer_percent": 9.03183885640026,
+      "generation_limit_warnings": 0
+    },
+    "Vietnamese": {
+      "utterances": 172,
+      "audio_hours": 0.1968305429579239,
+      "reference_words": 1539,
+      "hits": 1148,
+      "substitutions": 361,
+      "deletions": 30,
+      "insertions": 52,
+      "wer_percent": 28.784925276153345,
+      "generation_limit_warnings": 0
+    }
+  },
+  "by_speaker_id": {
+    "ASI": {
+      "utterances": 172,
+      "audio_hours": 0.1418399470899471,
+      "reference_words": 1539,
+      "hits": 1447,
+      "substitutions": 87,
+      "deletions": 5,
+      "insertions": 14,
+      "wer_percent": 6.887589343729695,
+      "generation_limit_warnings": 0
+    },
+    "BWC": {
+      "utterances": 172,
+      "audio_hours": 0.19544484126984127,
+      "reference_words": 1535,
+      "hits": 1275,
+      "substitutions": 241,
+      "deletions": 19,
+      "insertions": 22,
+      "wer_percent": 18.371335504885995,
+      "generation_limit_warnings": 0
+    },
+    "HJK": {
+      "utterances": 172,
+      "audio_hours": 0.14596043083900226,
+      "reference_words": 1539,
+      "hits": 1444,
+      "substitutions": 87,
+      "deletions": 8,
+      "insertions": 11,
+      "wer_percent": 6.887589343729695,
+      "generation_limit_warnings": 0
+    },
+    "MBMPS": {
+      "utterances": 172,
+      "audio_hours": 0.20844060216679267,
+      "reference_words": 1539,
+      "hits": 1416,
+      "substitutions": 117,
+      "deletions": 6,
+      "insertions": 16,
+      "wer_percent": 9.03183885640026,
+      "generation_limit_warnings": 0
+    },
+    "SKA": {
+      "utterances": 151,
+      "audio_hours": 0.13576567775258253,
+      "reference_words": 1336,
+      "hits": 1085,
+      "substitutions": 232,
+      "deletions": 19,
+      "insertions": 54,
+      "wer_percent": 22.82934131736527,
+      "generation_limit_warnings": 0
+    },
+    "TLV": {
+      "utterances": 172,
+      "audio_hours": 0.1968305429579239,
+      "reference_words": 1539,
+      "hits": 1148,
+      "substitutions": 361,
+      "deletions": 30,
+      "insertions": 52,
+      "wer_percent": 28.784925276153345,
+      "generation_limit_warnings": 0
+    }
+  },
+  "evaluation_seconds": 390.70942041266244,
+  "real_time_factor": 0.10595752937256965,
+  "domain": "target",
+  "predictions_file": "l2_test_dual.predictions.jsonl",
+  "cuda_peak_allocated_bytes_this_session": null,
+  "mps_max_observed_allocated_bytes_this_session": null
+}

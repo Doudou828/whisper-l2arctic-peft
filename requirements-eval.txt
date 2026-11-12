@@ -5,3 +5,4 @@ scipy>=1.13,<2
 soundfile>=0.13,<0.14
 jiwer>=4,<5
 tqdm>=4.66,<5
+filelock>=3.13,<5

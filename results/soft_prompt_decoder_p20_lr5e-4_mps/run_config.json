@@ -1,0 +1,46 @@
+{
+  "started_at_utc": "2026-11-12T03:00:33.083895+00:00",
+  "protocol": {
+    "model_path": "/Users/vincentshuaweibookair/CMU/18781/whisper-l2arctic-peft/models/whisper-small",
+    "model_sha256": {
+      "added_tokens.json": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "config.json": "e6a2b489da1b5aed65a8eb8d1e7466fa867ad5643a8bc138ba708bd56b2875c4",
+      "generation_config.json": "71565b8ef50d0bf7a1193ed4bbed195b94e70c18894d81bba2f1233dcec3ab53",
+      "merges.txt": "2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6",
+      "model.safetensors": "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b",
+      "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "preprocessor_config.json": "9b5cd03a36fbb8a627c64d98a5b5b126ead95a77720723944487311f0110b666",
+      "special_tokens_map.json": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+      "tokenizer.json": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566",
+      "tokenizer_config.json": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce",
+      "vocab.json": "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9"
+    },
+    "manifests": {
+      "l2_test_dual": {
+        "sha256": "8ff64c7899cae0f2c7b9558662e44cd9632eb4c55ba02dbac9c1a1e4008a67dd",
+        "file": "manifest_test_dual.jsonl",
+        "selected_utterances": 1011
+      },
+      "libri_test_clean": {
+        "sha256": "cb3538220aa94bd41d6dd33f02ee7ec9cbf62cb38d442dc48f68609606ec4ee5",
+        "file": "manifest_librispeech_test_clean.jsonl",
+        "selected_utterances": 2620
+      }
+    },
+    "normalizer": "english",
+    "num_beams": 1,
+    "max_new_tokens": 424,
+    "max_samples": null,
+    "batch_size": 8,
+    "device": "mps",
+    "dtype": "float32",
+    "decode_policy": "en-transcribe-independent;short-greedy-or-beam;long-native-timestamps;no-truncation-v1",
+    "seed": 18781,
+    "soft_prompt_path": "/Users/vincentshuaweibookair/CMU/18781/whisper-l2arctic-peft/runs/soft_prompt_decoder_p20_lr5e-4_mps/checkpoints/best/step-000000001178-1794447641348638000",
+    "soft_prompt_sha256": {
+      "soft_prompt_config.json": "b794799a63a1c68927e85aef957f04e6fb27d36f1dc6c7b12b3f55d9cce64720",
+      "soft_prompt.safetensors": "aae4cff7817e3d946ad38285c873174ad8662dc22e4c3de5b166abbc585c8d4c"
+    },
+    "num_virtual_tokens": 20
+  }
+}

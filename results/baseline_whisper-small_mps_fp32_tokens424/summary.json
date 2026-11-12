@@ -1,0 +1,681 @@
+{
+  "run_name": "Whisper-small matched baseline (424 tokens)",
+  "status": "complete",
+  "started_at_utc": "2026-11-11T22:37:17.439964+00:00",
+  "protocol": {
+    "model_path": "/Users/vincentshuaweibookair/CMU/18781/whisper-l2arctic-peft/models/whisper-small",
+    "model_sha256": {
+      "added_tokens.json": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "config.json": "e6a2b489da1b5aed65a8eb8d1e7466fa867ad5643a8bc138ba708bd56b2875c4",
+      "generation_config.json": "71565b8ef50d0bf7a1193ed4bbed195b94e70c18894d81bba2f1233dcec3ab53",
+      "merges.txt": "2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6",
+      "model.safetensors": "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b",
+      "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "preprocessor_config.json": "9b5cd03a36fbb8a627c64d98a5b5b126ead95a77720723944487311f0110b666",
+      "special_tokens_map.json": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+      "tokenizer.json": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566",
+      "tokenizer_config.json": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce",
+      "vocab.json": "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9"
+    },
+    "manifests": {
+      "l2_test_dual": {
+        "sha256": "8ff64c7899cae0f2c7b9558662e44cd9632eb4c55ba02dbac9c1a1e4008a67dd",
+        "file": "manifest_test_dual.jsonl",
+        "selected_utterances": 1011
+      },
+      "libri_test_clean": {
+        "sha256": "cb3538220aa94bd41d6dd33f02ee7ec9cbf62cb38d442dc48f68609606ec4ee5",
+        "file": "manifest_librispeech_test_clean.jsonl",
+        "selected_utterances": 2620
+      }
+    },
+    "normalizer": "english",
+    "num_beams": 1,
+    "max_new_tokens": 424,
+    "max_samples": null,
+    "batch_size": 8,
+    "device": "mps",
+    "dtype": "float32",
+    "decode_policy": "en-transcribe-independent;short-greedy-or-beam;long-native-timestamps;no-truncation-v1",
+    "seed": 18781
+  },
+  "environment": {
+    "device": "mps",
+    "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7 | packaged by conda-forge | (main, Sep  2 2026, 21:04:32) [Clang 20.1.8 ]",
+    "torch": "2.15.0",
+    "transformers": "4.57.1",
+    "jiwer": "4.0.0",
+    "scipy": "1.18.1",
+    "soundfile": "0.13.1",
+    "numpy": "2.5.4",
+    "peft": null
+  },
+  "datasets": {
+    "l2_test_dual": {
+      "utterances": 1011,
+      "audio_hours": 1.0242820420760896,
+      "reference_words": 9027,
+      "hits": 7815,
+      "substitutions": 1125,
+      "deletions": 87,
+      "insertions": 169,
+      "wer_percent": 15.298548798050293,
+      "generation_limit_warnings": 0,
+      "wer_ci95": [
+        14.22564978488671,
+        16.43887354816458
+      ],
+      "by_accent": {
+        "Arabic": {
+          "utterances": 151,
+          "audio_hours": 0.13576567775258253,
+          "reference_words": 1336,
+          "hits": 1085,
+          "substitutions": 232,
+          "deletions": 19,
+          "insertions": 54,
+          "wer_percent": 22.82934131736527,
+          "generation_limit_warnings": 0
+        },
+        "Hindi": {
+          "utterances": 172,
+          "audio_hours": 0.1418399470899471,
+          "reference_words": 1539,
+          "hits": 1447,
+          "substitutions": 87,
+          "deletions": 5,
+          "insertions": 14,
+          "wer_percent": 6.887589343729695,
+          "generation_limit_warnings": 0
+        },
+        "Korean": {
+          "utterances": 172,
+          "audio_hours": 0.14596043083900226,
+          "reference_words": 1539,
+          "hits": 1444,
+          "substitutions": 87,
+          "deletions": 8,
+          "insertions": 11,
+          "wer_percent": 6.887589343729695,
+          "generation_limit_warnings": 0
+        },
+        "Mandarin": {
+          "utterances": 172,
+          "audio_hours": 0.19544484126984127,
+          "reference_words": 1535,
+          "hits": 1275,
+          "substitutions": 241,
+          "deletions": 19,
+          "insertions": 22,
+          "wer_percent": 18.371335504885995,
+          "generation_limit_warnings": 0
+        },
+        "Spanish": {
+          "utterances": 172,
+          "audio_hours": 0.20844060216679267,
+          "reference_words": 1539,
+          "hits": 1416,
+          "substitutions": 117,
+          "deletions": 6,
+          "insertions": 16,
+          "wer_percent": 9.03183885640026,
+          "generation_limit_warnings": 0
+        },
+        "Vietnamese": {
+          "utterances": 172,
+          "audio_hours": 0.1968305429579239,
+          "reference_words": 1539,
+          "hits": 1148,
+          "substitutions": 361,
+          "deletions": 30,
+          "insertions": 52,
+          "wer_percent": 28.784925276153345,
+          "generation_limit_warnings": 0
+        }
+      },
+      "by_speaker_id": {
+        "ASI": {
+          "utterances": 172,
+          "audio_hours": 0.1418399470899471,
+          "reference_words": 1539,
+          "hits": 1447,
+          "substitutions": 87,
+          "deletions": 5,
+          "insertions": 14,
+          "wer_percent": 6.887589343729695,
+          "generation_limit_warnings": 0
+        },
+        "BWC": {
+          "utterances": 172,
+          "audio_hours": 0.19544484126984127,
+          "reference_words": 1535,
+          "hits": 1275,
+          "substitutions": 241,
+          "deletions": 19,
+          "insertions": 22,
+          "wer_percent": 18.371335504885995,
+          "generation_limit_warnings": 0
+        },
+        "HJK": {
+          "utterances": 172,
+          "audio_hours": 0.14596043083900226,
+          "reference_words": 1539,
+          "hits": 1444,
+          "substitutions": 87,
+          "deletions": 8,
+          "insertions": 11,
+          "wer_percent": 6.887589343729695,
+          "generation_limit_warnings": 0
+        },
+        "MBMPS": {
+          "utterances": 172,
+          "audio_hours": 0.20844060216679267,
+          "reference_words": 1539,
+          "hits": 1416,
+          "substitutions": 117,
+          "deletions": 6,
+          "insertions": 16,
+          "wer_percent": 9.03183885640026,
+          "generation_limit_warnings": 0
+        },
+        "SKA": {
+          "utterances": 151,
+          "audio_hours": 0.13576567775258253,
+          "reference_words": 1336,
+          "hits": 1085,
+          "substitutions": 232,
+          "deletions": 19,
+          "insertions": 54,
+          "wer_percent": 22.82934131736527,
+          "generation_limit_warnings": 0
+        },
+        "TLV": {
+          "utterances": 172,
+          "audio_hours": 0.1968305429579239,
+          "reference_words": 1539,
+          "hits": 1148,
+          "substitutions": 361,
+          "deletions": 30,
+          "insertions": 52,
+          "wer_percent": 28.784925276153345,
+          "generation_limit_warnings": 0
+        }
+      },
+      "evaluation_seconds": 390.70942041266244,
+      "real_time_factor": 0.10595752937256965,
+      "domain": "target",
+      "predictions_file": "l2_test_dual.predictions.jsonl",
+      "cuda_peak_allocated_bytes_this_session": null,
+      "mps_max_observed_allocated_bytes_this_session": null
+    },
+    "libri_test_clean": {
+      "utterances": 2620,
+      "audio_hours": 5.403466840277778,
+      "reference_words": 53027,
+      "hits": 51434,
+      "substitutions": 1296,
+      "deletions": 297,
+      "insertions": 202,
+      "wer_percent": 3.3850679842344467,
+      "generation_limit_warnings": 0,
+      "wer_ci95": [
+        3.1358942687519358,
+        3.6364424404707267
+      ],
+      "by_accent": {},
+      "by_speaker_id": {
+        "1089": {
+          "utterances": 64,
+          "audio_hours": 0.13418336805555556,
+          "reference_words": 1251,
+          "hits": 1228,
+          "substitutions": 18,
+          "deletions": 5,
+          "insertions": 7,
+          "wer_percent": 2.3980815347721824,
+          "generation_limit_warnings": 0
+        },
+        "1188": {
+          "utterances": 45,
+          "audio_hours": 0.13664859375,
+          "reference_words": 1304,
+          "hits": 1282,
+          "substitutions": 20,
+          "deletions": 2,
+          "insertions": 2,
+          "wer_percent": 1.8404907975460123,
+          "generation_limit_warnings": 0
+        },
+        "121": {
+          "utterances": 62,
+          "audio_hours": 0.13349583333333334,
+          "reference_words": 1150,
+          "hits": 1113,
+          "substitutions": 28,
+          "deletions": 9,
+          "insertions": 4,
+          "wer_percent": 3.5652173913043477,
+          "generation_limit_warnings": 0
+        },
+        "1221": {
+          "utterances": 41,
+          "audio_hours": 0.13454027777777777,
+          "reference_words": 1309,
+          "hits": 1293,
+          "substitutions": 13,
+          "deletions": 3,
+          "insertions": 1,
+          "wer_percent": 1.2987012987012987,
+          "generation_limit_warnings": 0
+        },
+        "1284": {
+          "utterances": 63,
+          "audio_hours": 0.13595418402777779,
+          "reference_words": 1492,
+          "hits": 1465,
+          "substitutions": 27,
+          "deletions": 0,
+          "insertions": 5,
+          "wer_percent": 2.1447721179624666,
+          "generation_limit_warnings": 0
+        },
+        "1320": {
+          "utterances": 59,
+          "audio_hours": 0.13368748263888888,
+          "reference_words": 1489,
+          "hits": 1453,
+          "substitutions": 34,
+          "deletions": 2,
+          "insertions": 4,
+          "wer_percent": 2.6863666890530555,
+          "generation_limit_warnings": 0
+        },
+        "1580": {
+          "utterances": 105,
+          "audio_hours": 0.13452223958333334,
+          "reference_words": 1545,
+          "hits": 1504,
+          "substitutions": 21,
+          "deletions": 20,
+          "insertions": 2,
+          "wer_percent": 2.7831715210355985,
+          "generation_limit_warnings": 0
+        },
+        "1995": {
+          "utterances": 72,
+          "audio_hours": 0.13437642361111113,
+          "reference_words": 1288,
+          "hits": 1258,
+          "substitutions": 25,
+          "deletions": 5,
+          "insertions": 2,
+          "wer_percent": 2.484472049689441,
+          "generation_limit_warnings": 0
+        },
+        "2094": {
+          "utterances": 61,
+          "audio_hours": 0.1349013888888889,
+          "reference_words": 1378,
+          "hits": 1312,
+          "substitutions": 60,
+          "deletions": 6,
+          "insertions": 3,
+          "wer_percent": 5.0072568940493465,
+          "generation_limit_warnings": 0
+        },
+        "2300": {
+          "utterances": 42,
+          "audio_hours": 0.13644305555555555,
+          "reference_words": 1212,
+          "hits": 1191,
+          "substitutions": 18,
+          "deletions": 3,
+          "insertions": 2,
+          "wer_percent": 1.8976897689768977,
+          "generation_limit_warnings": 0
+        },
+        "237": {
+          "utterances": 88,
+          "audio_hours": 0.1337458159722222,
+          "reference_words": 1437,
+          "hits": 1394,
+          "substitutions": 37,
+          "deletions": 6,
+          "insertions": 3,
+          "wer_percent": 3.2011134307585247,
+          "generation_limit_warnings": 0
+        },
+        "260": {
+          "utterances": 82,
+          "audio_hours": 0.13419862847222222,
+          "reference_words": 1291,
+          "hits": 1262,
+          "substitutions": 24,
+          "deletions": 5,
+          "insertions": 3,
+          "wer_percent": 2.4786986831913245,
+          "generation_limit_warnings": 0
+        },
+        "2830": {
+          "utterances": 90,
+          "audio_hours": 0.1340139236111111,
+          "reference_words": 1393,
+          "hits": 1327,
+          "substitutions": 12,
+          "deletions": 54,
+          "insertions": 0,
+          "wer_percent": 4.737975592246949,
+          "generation_limit_warnings": 0
+        },
+        "2961": {
+          "utterances": 46,
+          "audio_hours": 0.13446529513888889,
+          "reference_words": 1157,
+          "hits": 1120,
+          "substitutions": 32,
+          "deletions": 5,
+          "insertions": 4,
+          "wer_percent": 3.543647363872083,
+          "generation_limit_warnings": 0
+        },
+        "3570": {
+          "utterances": 50,
+          "audio_hours": 0.1341277777777778,
+          "reference_words": 1484,
+          "hits": 1459,
+          "substitutions": 21,
+          "deletions": 4,
+          "insertions": 4,
+          "wer_percent": 1.954177897574124,
+          "generation_limit_warnings": 0
+        },
+        "3575": {
+          "utterances": 57,
+          "audio_hours": 0.1343403298611111,
+          "reference_words": 1399,
+          "hits": 1357,
+          "substitutions": 34,
+          "deletions": 8,
+          "insertions": 6,
+          "wer_percent": 3.4310221586847747,
+          "generation_limit_warnings": 0
+        },
+        "3729": {
+          "utterances": 47,
+          "audio_hours": 0.13380277777777777,
+          "reference_words": 1269,
+          "hits": 1236,
+          "substitutions": 30,
+          "deletions": 3,
+          "insertions": 5,
+          "wer_percent": 2.994483845547675,
+          "generation_limit_warnings": 0
+        },
+        "4077": {
+          "utterances": 39,
+          "audio_hours": 0.13568748263888888,
+          "reference_words": 1287,
+          "hits": 1264,
+          "substitutions": 22,
+          "deletions": 1,
+          "insertions": 5,
+          "wer_percent": 2.1756021756021755,
+          "generation_limit_warnings": 0
+        },
+        "4446": {
+          "utterances": 108,
+          "audio_hours": 0.133375,
+          "reference_words": 1576,
+          "hits": 1539,
+          "substitutions": 28,
+          "deletions": 9,
+          "insertions": 9,
+          "wer_percent": 2.918781725888325,
+          "generation_limit_warnings": 0
+        },
+        "4507": {
+          "utterances": 60,
+          "audio_hours": 0.1342486111111111,
+          "reference_words": 960,
+          "hits": 940,
+          "substitutions": 17,
+          "deletions": 3,
+          "insertions": 8,
+          "wer_percent": 2.9166666666666665,
+          "generation_limit_warnings": 0
+        },
+        "4970": {
+          "utterances": 63,
+          "audio_hours": 0.1358875,
+          "reference_words": 1357,
+          "hits": 1311,
+          "substitutions": 42,
+          "deletions": 4,
+          "insertions": 8,
+          "wer_percent": 3.9793662490788506,
+          "generation_limit_warnings": 0
+        },
+        "4992": {
+          "utterances": 62,
+          "audio_hours": 0.1367611111111111,
+          "reference_words": 1371,
+          "hits": 1288,
+          "substitutions": 63,
+          "deletions": 20,
+          "insertions": 8,
+          "wer_percent": 6.637490882567469,
+          "generation_limit_warnings": 0
+        },
+        "5105": {
+          "utterances": 56,
+          "audio_hours": 0.13540557291666666,
+          "reference_words": 1310,
+          "hits": 1280,
+          "substitutions": 27,
+          "deletions": 3,
+          "insertions": 4,
+          "wer_percent": 2.595419847328244,
+          "generation_limit_warnings": 0
+        },
+        "5142": {
+          "utterances": 102,
+          "audio_hours": 0.1345125,
+          "reference_words": 1676,
+          "hits": 1626,
+          "substitutions": 43,
+          "deletions": 7,
+          "insertions": 5,
+          "wer_percent": 3.2816229116945106,
+          "generation_limit_warnings": 0
+        },
+        "5639": {
+          "utterances": 42,
+          "audio_hours": 0.13796942708333332,
+          "reference_words": 1471,
+          "hits": 1425,
+          "substitutions": 43,
+          "deletions": 3,
+          "insertions": 2,
+          "wer_percent": 3.2630863358259687,
+          "generation_limit_warnings": 0
+        },
+        "5683": {
+          "utterances": 75,
+          "audio_hours": 0.13347777777777778,
+          "reference_words": 1271,
+          "hits": 1236,
+          "substitutions": 32,
+          "deletions": 3,
+          "insertions": 3,
+          "wer_percent": 2.989771833202203,
+          "generation_limit_warnings": 0
+        },
+        "61": {
+          "utterances": 104,
+          "audio_hours": 0.13460692708333333,
+          "reference_words": 1500,
+          "hits": 1411,
+          "substitutions": 78,
+          "deletions": 11,
+          "insertions": 14,
+          "wer_percent": 6.866666666666666,
+          "generation_limit_warnings": 0
+        },
+        "672": {
+          "utterances": 75,
+          "audio_hours": 0.1378236111111111,
+          "reference_words": 1117,
+          "hits": 1089,
+          "substitutions": 18,
+          "deletions": 10,
+          "insertions": 2,
+          "wer_percent": 2.6857654431512983,
+          "generation_limit_warnings": 0
+        },
+        "6829": {
+          "utterances": 91,
+          "audio_hours": 0.13735,
+          "reference_words": 1513,
+          "hits": 1457,
+          "substitutions": 35,
+          "deletions": 21,
+          "insertions": 11,
+          "wer_percent": 4.428288169200265,
+          "generation_limit_warnings": 0
+        },
+        "6930": {
+          "utterances": 78,
+          "audio_hours": 0.13334723958333333,
+          "reference_words": 1310,
+          "hits": 1262,
+          "substitutions": 41,
+          "deletions": 7,
+          "insertions": 6,
+          "wer_percent": 4.122137404580153,
+          "generation_limit_warnings": 0
+        },
+        "7021": {
+          "utterances": 59,
+          "audio_hours": 0.13569166666666668,
+          "reference_words": 1201,
+          "hits": 1174,
+          "substitutions": 21,
+          "deletions": 6,
+          "insertions": 1,
+          "wer_percent": 2.3313905079100747,
+          "generation_limit_warnings": 0
+        },
+        "7127": {
+          "utterances": 71,
+          "audio_hours": 0.1386124826388889,
+          "reference_words": 1270,
+          "hits": 1216,
+          "substitutions": 44,
+          "deletions": 10,
+          "insertions": 11,
+          "wer_percent": 5.118110236220472,
+          "generation_limit_warnings": 0
+        },
+        "7176": {
+          "utterances": 74,
+          "audio_hours": 0.13429027777777777,
+          "reference_words": 1469,
+          "hits": 1410,
+          "substitutions": 52,
+          "deletions": 7,
+          "insertions": 11,
+          "wer_percent": 4.765146358066712,
+          "generation_limit_warnings": 0
+        },
+        "7729": {
+          "utterances": 47,
+          "audio_hours": 0.13609585069444444,
+          "reference_words": 1147,
+          "hits": 1116,
+          "substitutions": 27,
+          "deletions": 4,
+          "insertions": 2,
+          "wer_percent": 2.877070619006103,
+          "generation_limit_warnings": 0
+        },
+        "8224": {
+          "utterances": 32,
+          "audio_hours": 0.13737916666666666,
+          "reference_words": 1025,
+          "hits": 1010,
+          "substitutions": 14,
+          "deletions": 1,
+          "insertions": 3,
+          "wer_percent": 1.7560975609756098,
+          "generation_limit_warnings": 0
+        },
+        "8230": {
+          "utterances": 44,
+          "audio_hours": 0.13744444444444445,
+          "reference_words": 1239,
+          "hits": 1231,
+          "substitutions": 7,
+          "deletions": 1,
+          "insertions": 0,
+          "wer_percent": 0.645682001614205,
+          "generation_limit_warnings": 0
+        },
+        "8455": {
+          "utterances": 71,
+          "audio_hours": 0.13384861111111113,
+          "reference_words": 1377,
+          "hits": 1337,
+          "substitutions": 34,
+          "deletions": 6,
+          "insertions": 8,
+          "wer_percent": 3.485838779956427,
+          "generation_limit_warnings": 0
+        },
+        "8463": {
+          "utterances": 74,
+          "audio_hours": 0.13417222222222222,
+          "reference_words": 1251,
+          "hits": 1219,
+          "substitutions": 30,
+          "deletions": 2,
+          "insertions": 7,
+          "wer_percent": 3.117505995203837,
+          "generation_limit_warnings": 0
+        },
+        "8555": {
+          "utterances": 62,
+          "audio_hours": 0.13391251736111112,
+          "reference_words": 1380,
+          "hits": 1291,
+          "substitutions": 78,
+          "deletions": 11,
+          "insertions": 10,
+          "wer_percent": 7.173913043478261,
+          "generation_limit_warnings": 0
+        },
+        "908": {
+          "utterances": 57,
+          "audio_hours": 0.13411944444444443,
+          "reference_words": 1101,
+          "hits": 1048,
+          "substitutions": 46,
+          "deletions": 7,
+          "insertions": 7,
+          "wer_percent": 5.449591280653951,
+          "generation_limit_warnings": 0
+        }
+      },
+      "evaluation_seconds": 1518.0239692480536,
+      "real_time_factor": 0.07803755204861199,
+      "domain": "source",
+      "predictions_file": "libri_test_clean.predictions.jsonl",
+      "cuda_peak_allocated_bytes_this_session": null,
+      "mps_max_observed_allocated_bytes_this_session": null
+    }
+  },
+  "baseline_summary": null,
+  "model_parameters": 241734912,
+  "model_load_seconds": 0.6451621670275927,
+  "finished_at_utc": "2026-11-12T03:00:30.895187+00:00"
+}
