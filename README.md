@@ -14,6 +14,8 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 | `split_l2arctic_dual.py` | Speaker- **and** sentence-disjoint split used for all experiments (train 9,411 / val 1,007 / test 1,011 utts) |
 | `scripts/asr_common.py` | Named eval/train sets, audio loading, Whisper EnglishTextNormalizer, WER with S/D/I and bootstrap CI |
 | `scripts/eval_whisper.py` | Single resumable CUDA/MPS/CPU evaluator; local/Hub models, mergeable PEFT adapters or shallow soft prompts, English reports |
+| `scripts/adapter_model.py` | AdapterHub SeqBn bottleneck adapters for Whisper (build / freeze by placement / save / load); counterpart to `soft_prompt.py` |
+| `scripts/train_adapter.py` | Bottleneck-adapter training (encoder / decoder / both), early stopping on L2 val WER, optional SwanLab + Drive sync |
 | `scripts/train_lora.py` | LoRA training (encoder / decoder / both), SpecAugment, early stopping on L2 val WER, source-domain monitoring |
 | `scripts/train_soft_prompt.py`, `scripts/soft_prompt.py`, `scripts/training_checkpoint.py` | MPS/CUDA/CPU shallow decoder-input soft prompt training, power-loss recovery, and automatic matched baseline/adapted evaluation |
 | `scripts/resample_l2arctic.py` | One-off 44.1 kHz → 16 kHz conversion of L2-ARCTIC |
@@ -22,9 +24,23 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 | `EXPERIMENTS.md`, `EVALUATION_README.md` | English experiment log, Apple M5 baseline reproduction, and offline evaluation instructions |
 | `requirements-eval.txt`, `requirements-eval-lock.txt` | Offline evaluator dependencies and installed B001 package versions |
 | `results/<run>/` | WER, per-accent results, provenance, and per-utterance hypotheses; legacy and current schemas are documented in `EVALUATION_README.md` |
-| `runs/<run>/` | Training config, log and summary (adapter weights are on Drive, not in git) |
+| `runs/<run>/` | Training configs, logs, summaries, and AdapterHub weight files (`pytorch_adapter.bin`, etc.) |
 
-Datasets and adapter weights are not in the repository.
+Datasets are not in the repository. Adapter metrics under `results/adapter_*` /
+`results/grid_summary_a100` / `results/baseline_whisper-small_a100` and adapter
+checkpoints under `runs/adapter_*` (including `pytorch_adapter.bin`) are tracked.
+GitHub rejects single files over **100MB**, so oversized `pytorch_model_head.bin`
+(~152MB) are listed in `.gitignore` and stay on Drive/local unless you enable
+[Git LFS](https://git-lfs.com):
+
+```bash
+brew install git-lfs && git lfs install
+git lfs track "runs/**/pytorch_model_head.bin"
+# remove that path from .gitignore, then:
+git add .gitattributes runs/**/pytorch_model_head.bin
+git commit -m "Add large adapter head weights via Git LFS"
+git push
+```
 
 There is one evaluation entry point: `scripts/eval_whisper.py`. The former local
 `evaluate_whisper.py` has been consolidated into it. The two L2-ARCTIC split
@@ -33,6 +49,15 @@ scripts are successive preparation stages, not duplicate implementations:
 `split_l2arctic_dual.py` filters them into speaker-and-prompt-disjoint manifests.
 `scripts/resample_l2arctic.py` is optional offline audio preprocessing; evaluation
 and training also resample during loading when needed.
+
+**AdapterHub note.** Bottleneck-adapter checkpoints are residual AdapterHub modules
+(not mergeable PEFT). Training uses `scripts/train_adapter.py` +
+`scripts/adapter_model.py` (extra dependency: `pip install "adapters>=1.0.0"`).
+Until `eval_whisper.py` loads AdapterHub adapters natively, reproduce the numbers
+below with the AdapterHub-capable evaluation path used in the A100 runs
+(greedy decode, EnglishTextNormalizer, corpus WER — same protocol as the table).
+Extending the unified evaluator with an AdapterHub branch is the preferred next step
+so all methods share one CLI.
 
 ## Evaluation protocol
 
@@ -54,6 +79,106 @@ python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr5e-5_sa --lora_scope
 python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr5e-5_sa/best --sets l2_val ls_dev \
     --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa_eval
 ```
+
+### Bottleneck adapter tuning (AdapterHub SeqBn)
+
+Extra dependency (Colab / training env):
+
+```bash
+pip install "adapters>=1.0.0" swanlab
+```
+
+Training selects checkpoints on a `l2_val` **subset** (`--val_max_samples 256`).
+After training, always run a **full** eval on `l2_val` / `l2_test` / `ls_dev` / `ls_test`
+(that is the table below). Optional: `export SWANLAB_API_KEY=...` and pass `--swanlab`.
+On a fresh machine, restore `runs/<name>/best/` from Google Drive before eval.
+
+**A — encoder-only, bn=64, lr=1e-4 (selected default): train then eval**
+
+```bash
+python3 scripts/train_adapter.py \
+  --out_dir runs/adapter_bn64_lr1e-4_a100 \
+  --placement encoder --bottleneck_dim 64 --lr 1e-4 \
+  --epochs 3 --batch_size 16 --grad_accum 1 \
+  --eval_every 200 --val_max_samples 256 --src_dev_samples 0 \
+  --eval_batch_size 8 --patience 3 --seed 18781
+
+python3 scripts/eval_whisper.py \
+  --adapter runs/adapter_bn64_lr1e-4_a100/best \
+  --sets l2_val l2_test ls_dev ls_test \
+  --batch_size 64 \
+  --out_dir results/adapter_bn64_lr1e-4_a100
+```
+
+**B — encoder+decoder, bn=32, lr=1e-4: train then eval**
+
+```bash
+python3 scripts/train_adapter.py \
+  --out_dir runs/adapter_bn32_lr1e-4_all_a100 \
+  --placement all --bottleneck_dim 32 --lr 1e-4 \
+  --epochs 3 --batch_size 16 --eval_every 200 --val_max_samples 256 \
+  --src_dev_samples 0 --eval_batch_size 8 --patience 3 --seed 18781
+
+python3 scripts/eval_whisper.py \
+  --adapter runs/adapter_bn32_lr1e-4_all_a100/best \
+  --sets l2_val l2_test ls_dev ls_test \
+  --batch_size 64 \
+  --out_dir results/adapter_bn32_lr1e-4_all_a100
+```
+
+**C — encoder+decoder, bn=64, lr=1e-4: train then eval**
+
+```bash
+python3 scripts/train_adapter.py \
+  --out_dir runs/adapter_bn64_lr1e-4_all_a100 \
+  --placement all --bottleneck_dim 64 --lr 1e-4 \
+  --epochs 3 --batch_size 16 --eval_every 200 --val_max_samples 256 \
+  --src_dev_samples 0 --eval_batch_size 8 --patience 3 --seed 18781
+
+python3 scripts/eval_whisper.py \
+  --adapter runs/adapter_bn64_lr1e-4_all_a100/best \
+  --sets l2_val l2_test ls_dev ls_test \
+  --batch_size 64 \
+  --out_dir results/adapter_bn64_lr1e-4_all_a100
+```
+
+**D — decoder-only, bn=64, lr=1e-4 (matched capacity vs A): train then eval**
+
+```bash
+python3 scripts/train_adapter.py \
+  --out_dir runs/adapter_bn64_lr1e-4_dec_a100 \
+  --placement decoder --bottleneck_dim 64 --lr 1e-4 \
+  --epochs 3 --batch_size 16 --eval_every 200 --val_max_samples 256 \
+  --src_dev_samples 0 --eval_batch_size 8 --patience 3 --seed 18781
+
+python3 scripts/eval_whisper.py \
+  --adapter runs/adapter_bn64_lr1e-4_dec_a100/best \
+  --sets l2_val l2_test ls_dev ls_test \
+  --batch_size 64 \
+  --out_dir results/adapter_bn64_lr1e-4_dec_a100
+```
+
+Other encoder-only grid cells (bn ∈ {32,64,128} × lr ∈ {1e-4,3e-4}) use the same
+train → eval pattern; change `--bottleneck_dim` / `--lr` / `--out_dir` and point
+`--adapter` / `--out_dir` at the matching `runs/` and `results/` names.
+
+Grid search helper (optional; trains **and** evals each config on Colab):
+
+```bash
+bash scripts/grid_adapter.sh
+DO_BASELINE=1 GRID_PRESET=placement_abcd bash scripts/grid_adapter.sh
+```
+
+`--adapter` for AdapterHub SeqBn checkpoints requires the AdapterHub load path in
+`scripts/adapter_model.py` (install `adapters>=1.0.0`). If the unified
+`eval_whisper.py` only documents PEFT/soft-prompt adapters, use an AdapterHub-capable
+build of the evaluator (or extend it) so residual bottleneck adapters stay active
+rather than PEFT `merge_and_unload`.
+
+Historical adapter training environment: Colab Pro, NVIDIA A100 40GB, torch 2.x,
+transformers 4.57.x, AdapterHub `adapters` 1.3. Effective batch 16, FP16 eval,
+seed **18781**. Trainable params at bn=64 encoder-only (or decoder-only) ≈ **1.19M**
+(0.49%); encoder+decoder bn=64 ≈ **2.38M**.
 
 Historical LoRA training environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 5.22, peft 0.21. The LoRA trainer remains CUDA-oriented. For local evaluation and soft prompt dependencies, install `requirements-eval.txt`; install a compatible `peft` package additionally when loading unmerged adapters.
 
@@ -169,6 +294,40 @@ Korean 6.82 → 6.56, Mandarin 18.50 → 15.24, Spanish 9.03 → 9.29, Vietnames
 LoRA results above were produced with the earlier (pre-unification) `eval_whisper.py`
 on Colab; they use the same protocol (greedy, EnglishTextNormalizer, corpus WER) and
 the legacy `summary.json` / `*.hyp.jsonl` schema described in `EVALUATION_README.md`.
+
+## Bottleneck adapter results (WER %, NVIDIA A100)
+
+Protocol: greedy, Whisper EnglishTextNormalizer, corpus WER, seed 18781.
+Baseline and adapted numbers below were measured on the **same A100 eval pass**
+(full `l2_val` / `l2_test` / `ls_dev` / `ls_test` manifests). Gain / forgetting
+use that A100 baseline (not the L4 LoRA baseline).
+
+**A100 baseline (whisper-small, no adapter):** L2 val 11.46 · L2 test 13.70 · LS dev 3.43 · LS test 3.38.
+
+### Encoder-only grid (bn × lr)
+
+| Run | Place | bn | lr | Best step | L2 val | L2 test | LS test | Δls_test (forget) | Δl2_test (gain) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| adapter_bn64_lr1e-4_a100 (**A**, selected) | encoder | 64 | 1e-4 | 1000 | 10.46 | **11.85** | **3.82** | +0.44 | −1.85 |
+| adapter_bn128_lr1e-4_a100 | encoder | 128 | 1e-4 | 1200 | 10.34 | 11.96 | 4.08 | +0.71 | −1.74 |
+| adapter_bn32_lr3e-4_a100 | encoder | 32 | 3e-4 | 600 | 10.69 | 11.96 | 3.75 | +0.37 | −1.74 |
+| adapter_bn64_lr3e-4_a100 | encoder | 64 | 3e-4 | 1200 | 10.34 | 12.24 | 4.18 | +0.80 | −1.46 |
+| adapter_bn32_lr1e-4_a100 | encoder | 32 | 1e-4 | 600 | 10.69 | 12.26 | 3.60 | +0.22 | −1.44 |
+| adapter_bn128_lr3e-4_a100 | encoder | 128 | 3e-4 | 1000 | 10.26 | 12.54 | 5.29 | +1.91 | −1.16 |
+
+### Placement study (matched lr=1e-4)
+
+| Exp | Place | bn | Trainable (approx.) | L2 val | L2 test | LS test | Δls_test | Δl2_test |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| **A** | encoder | 64 | ~1.19M | 10.46 | **11.85** | 3.82 | +0.44 | **−1.85** |
+| **B** | enc+dec | 32 | ~capacity-controlled | 10.25 | **11.72** | 3.95 | +0.58 | −1.98 |
+| **C** | enc+dec | 64 | ~2.38M | **10.17** | 12.28 | 3.73 | +0.35 | −1.42 |
+| **D** | decoder | 64 | ~1.19M | 11.02 | 12.54 | 4.42 | +1.04 | −1.16 |
+
+Takeaways: encoder-only bn64 lr1e-4 (**A**) is the robust default (strong L2 test, modest forgetting).
+Decoder-only (**D**) underperforms A at matched capacity. Encoder+decoder bn64 (**C**) can look
+better on val but worse on L2 test (early best step). Full tables and hypotheses live under
+`results/grid_summary_a100/` and `results/adapter_*/`.
 
 ## Independent Apple M5 baseline reproduction
 

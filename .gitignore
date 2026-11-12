@@ -66,3 +66,11 @@ tensorboard/
 /runs/*/last/
 /runs/*/best/
 /18781_Proposal.pdf
+
+# Additional teammate local tooling and adapter head exclusions
+*.py[cod]
+.tools/
+_remote/
+remote_diff_report.txt
+*.tar.gz
+runs/**/pytorch_model_head.bin
