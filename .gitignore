@@ -41,6 +41,7 @@ checkpoint-*/
 *.onnx
 *.tmp
 .training.lock
+.*-training.lock
 .experiment-log.lock
 *.npy
 *.npz

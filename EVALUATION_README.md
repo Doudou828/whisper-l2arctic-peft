@@ -126,3 +126,12 @@ python -m unittest -v test_eval_whisper.py
 ```
 
 Tests cover corpus WER, empty hypotheses, 44.1 kHz resampling, manifest validation, interrupted-run recovery, comparison signs, and long-form decoding without truncation.
+
+### Full SFT checkpoints
+
+Use `--model models/whisper-small --full-checkpoint runs/<run>/best` for a full
+SFT model. The evaluator resolves the durable snapshot pointer, checks its
+checksums and training-base hashes, loads the original processor and trained
+full model, and records both base and adapted hashes. Keep `--max-new-tokens 424`
+when comparing with the matched soft-prompt baseline. This reuses the same
+normalization, corpus WER and native long-form evaluation code.

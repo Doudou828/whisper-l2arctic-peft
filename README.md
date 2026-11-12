@@ -202,3 +202,58 @@ python scripts/eval_whisper.py --sets l2_test ls_test --max_samples 2 \
 ```
 
 Use a new result directory for each experiment. Historical result directories are kept for provenance.
+
+## Full-parameter SFT on MPS, CUDA or CPU
+
+`scripts/train_full.py` updates all 241,734,912 Whisper-small parameters, including
+encoder and decoder. It uses FP32, non-reentrant gradient checkpointing and
+AdamW with `foreach=False` to limit temporary memory. The default microbatch is
+1 with 16 accumulation steps (effective batch 16); only transcript/EOS targets
+contribute to loss. No SpecAugment is applied. These choices preserve the data,
+effective batch and target masking used by the soft-prompt experiments.
+
+```bash
+.venv/bin/python -u scripts/train_full.py \
+  --out-dir runs/full_sft_lr1e-5_mps --device mps \
+  --lr 1e-5 --epochs 3 --batch-size 1 --grad-accum 16 \
+  --eval-batch-size 8 --warmup-steps 50 --save-every 25
+```
+
+Use `--device cuda` on an NVIDIA machine. All devices currently use FP32. The
+trainer shuffles the same 9,411 training utterances with seed 18781, validates on
+all 1,007 validation utterances after each epoch and selects the lowest validation
+WER. It then uses the existing `scripts/eval_whisper.py` on both complete test
+manifests, with the same 424-token limit and matched baseline as soft prompts.
+The baseline is reused after checking its saved protocol. No test result selects
+the checkpoint.
+
+```bash
+.venv/bin/python -u scripts/train_full.py \
+  --resume-run runs/full_sft_lr1e-5_mps --device mps
+```
+
+Resumption restores weights, Adam moments, scheduler, epoch/group position and
+RNG. Model/data content hashes must match. `--model` permits base-model relocation;
+copy the entire run directory, including ignored `checkpoints/`, when migrating.
+Atomic checksummed snapshots retain the previous intact save; the default saves
+every 25 optimizer updates and around validation. Up to 25 updates can be repeated
+after sudden power loss. Ctrl+C/SIGTERM requests saving after the current update.
+Full-model checkpoints require several GB each; weights and optimizer tensors
+stay local and are excluded from Git. `train_summary.json` is written after
+training; live progress is in `log.jsonl` and the process log. Reported MPS memory
+is sampled during training, not a guaranteed peak or total unified-memory use.
+
+Evaluate a selected full checkpoint separately with the unified evaluator:
+
+```bash
+.venv/bin/python scripts/eval_whisper.py --offline --device mps --dtype float32 \
+  --model models/whisper-small --full-checkpoint runs/full_sft_lr1e-5_mps/best \
+  --sets l2_test ls_test --batch-size 8 --max-new-tokens 424 \
+  --output-dir results/full_sft_lr1e-5_mps \
+  --baseline-summary results/baseline_whisper-small_mps_fp32_tokens424/summary.json
+```
+
+`--model` identifies the original tokenizer/base for provenance;
+`--full-checkpoint` supplies the trained encoder/decoder weights. Its hashes are
+recorded separately and verified against the training metadata. Full checkpoints,
+LoRA adapters and soft prompts are mutually exclusive evaluator options.

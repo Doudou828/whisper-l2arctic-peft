@@ -148,8 +148,10 @@ def main():
     torch.set_num_threads(min(4,torch.get_num_threads()))
     args.model=args.model.resolve(); out=args.out_dir.resolve()
     out.mkdir(parents=True,exist_ok=True)
+    accelerator_lock=FileLock(ROOT/f'.{args.device}-training.lock')
     lock=FileLock(out/'.training.lock')
     try:
+        accelerator_lock.acquire(timeout=0)
         lock.acquire(timeout=0)
     except Timeout:
         raise SystemExit(f'Another trainer owns {out}; refusing duplicate training')

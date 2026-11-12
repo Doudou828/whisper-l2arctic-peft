@@ -308,6 +308,11 @@ def write_markdown(path, summary):
             f"- Adaptation: shallow decoder-input soft prompt; {protocol['num_virtual_tokens']} learned vectors after SOT, before the language/task controls; frozen backbone.",
             f"- Soft prompt checkpoint: `{protocol['soft_prompt_path']}` (hashes recorded in summary.json).",
         ]
+    if "full_checkpoint_path" in protocol:
+        lines[5:5] = [
+            "- Adaptation: full-parameter supervised fine-tuning; encoder and decoder updated.",
+            f"- Full checkpoint: `{protocol['full_checkpoint_path']}` (hashes recorded in summary.json).",
+        ]
     for name, metrics in summary["datasets"].items():
         lines.append(
             f"| {name} | {metrics['domain']} | {metrics['utterances']} | {metrics['audio_hours']:.3f} "
@@ -348,6 +353,7 @@ def parse_args():
     adaptation = parser.add_mutually_exclusive_group()
     adaptation.add_argument("--adapter", type=Path, help="Local mergeable PEFT adapter")
     adaptation.add_argument("--soft-prompt", type=Path, help="Local shallow decoder-input soft prompt checkpoint")
+    adaptation.add_argument("--full-checkpoint", type=Path, help="Full SFT checkpoint; --model remains the original base for tokenizer/provenance")
     parser.add_argument("--offline", action="store_true", help="Do not download a Hugging Face model; use local files/cache only")
     parser.add_argument("--datasets", "--sets", nargs="+", choices=DATASETS,
                         type=lambda name: DATASET_ALIASES.get(name, name),
@@ -455,6 +461,17 @@ def main():
             "soft_prompt_sha256": {p.name: sha256(p) for p in [prompt_config_path, prompt_weights_path]},
             "num_virtual_tokens": prompt_config["num_virtual_tokens"],
         }
+    if args.full_checkpoint:
+        from scripts.training_checkpoint import resolve_checkpoint
+        args.full_checkpoint = resolve_checkpoint(args.full_checkpoint.resolve(), training=False)
+        full_config = json.loads((args.full_checkpoint / "full_tuning_config.json").read_text())
+        if full_config.get("base_model_sha256") != base_hashes:
+            raise SystemExit("Full SFT checkpoint was trained with different base-model files")
+        adapter_protocol = {
+            "full_checkpoint_path": str(args.full_checkpoint),
+            "full_checkpoint_sha256": {p.name: sha256(p) for p in args.full_checkpoint.iterdir()
+                                       if p.suffix in {".json", ".safetensors"} and p.name != "checkpoint.json"},
+        }
     protocol = {
         "model_path": str(args.model), "model_sha256": base_hashes,
         "manifests": {name: {"sha256": sha256(path), "file": path.name, "selected_utterances": len(rows[name])} for name, path in manifests.items()},
@@ -474,7 +491,7 @@ def main():
         stored_protocol = json.loads(config_path.read_text())["protocol"]
         # Allow relocation only: model, adapter, and manifest content hashes must still match.
         def content_protocol(value):
-            return {key: val for key, val in value.items() if key not in {"model_path", "adapter_path", "soft_prompt_path"}}
+            return {key: val for key, val in value.items() if key not in {"model_path", "adapter_path", "soft_prompt_path", "full_checkpoint_path"}}
         if content_protocol(stored_protocol) != content_protocol(protocol):
             raise SystemExit("Resume configuration changed; use a new output directory.")
         protocol = stored_protocol  # Preserve the paths recorded by the original run.
@@ -507,7 +524,7 @@ def main():
     started = time.perf_counter()
     processor = WhisperProcessor.from_pretrained(str(args.model), local_files_only=True)
     model = WhisperForConditionalGeneration.from_pretrained(
-        str(args.model), local_files_only=True, use_safetensors=True,
+        str(args.full_checkpoint or args.model), local_files_only=True, use_safetensors=True,
         dtype=dtype, attn_implementation="sdpa",
     ).to(args.device).eval()
     model.generation_config.forced_decoder_ids = None

@@ -271,3 +271,41 @@ These are single-seed experiments. Gains and forgetting are percentage points.
 | soft_prompt_decoder_p20_lr1e-3_mps | 0.001 | complete | 2 | 10.400 | 13.471 | 3.425 | 1.828 | 0.040 | 2.781 |
 | soft_prompt_decoder_p20_lr5e-4_mps | 0.0005 | complete | 2 | 10.434 | 13.958 | 3.425 | 1.340 | 0.040 | 3.029 |
 <!-- soft-prompt-results:end -->
+
+## F001 — Full-parameter supervised fine-tuning (Apple M5)
+
+- Status: **Running; final metrics pending.** Run: `runs/full_sft_lr1e-5_mps/`.
+- Train all **241,734,912** Whisper-small parameters, encoder and decoder, from
+  the original local base (not a previously adapted prompt/LoRA model).
+- Same full 9,411 dual training / 1,007 validation utterances and seed 18781 as
+  P001/P002. Three epochs, 589 optimizer updates per epoch, 1,767 total.
+- FP32 MPS, microbatch 1, accumulation 16, effective batch 16. Non-reentrant
+  gradient checkpointing; AdamW with foreach disabled, LR 1e-5, weight decay 0,
+  warmup 50, cosine decay to 0.1 LR, gradient clipping 1.0. No SpecAugment;
+  training mode with pretrained dropout settings. Transcript/EOS loss only.
+- Select lowest full-validation corpus WER after each epoch. Save checksummed
+  complete weights + Adam/scheduler/RNG state every 25 updates and around
+  validation, with the previous intact snapshot retained. Durable best model
+  is separate from the resumable last state. All tensor files stay local.
+- Evaluate the selected checkpoint on all 1,011 L2 / 2,620 LibriSpeech test
+  utterances with the existing evaluator, FP32 batch 8, English normalization,
+  greedy independent transcription and native long-form decoding. Match the
+  P001/P002 424-token baseline. Never select checkpoints using test WER.
+- Preflight: 18 tests passed (including full encoder/decoder gradients and exact
+  optimizer continuation after damaged-snapshot fallback). A real MPS smoke run
+  completed two updates, durable saving, full-state reload and small validation.
+  The unified evaluator loaded its best checkpoint and decoded both domains.
+  Smoke metrics are excluded from formal results.
+- Smoke update times were 18.27 / 16.58 seconds (effective batch 16). Sampled MPS
+  tensor allocation reached 3,884,590,336 bytes (3.62 GiB), not total unified RAM
+  or a true peak. Initial runtime estimate: 8–10 training hours plus validation,
+  checkpoint I/O and final evaluation; sustained thermal behavior may change it.
+
+```bash
+.venv/bin/python -u scripts/train_full.py \
+  --out-dir runs/full_sft_lr1e-5_mps --device mps \
+  --lr 1e-5 --epochs 3 --batch-size 1 --grad-accum 16 \
+  --eval-batch-size 8 --warmup-steps 50 --save-every 25
+```
+
+Resume with `--resume-run runs/full_sft_lr1e-5_mps --device mps`.

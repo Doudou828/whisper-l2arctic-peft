@@ -13,7 +13,11 @@ from scripts.soft_prompt import save_soft_prompt
 
 
 def _hash(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _sync(path):
@@ -37,8 +41,10 @@ def _seal(folder):
 
 def _valid(folder, training):
     try:
-        config = json.loads((folder/'soft_prompt_config.json').read_text())
-        required = {'soft_prompt_config.json', 'soft_prompt.safetensors'}
+        full = (folder/'full_tuning_config.json').exists()
+        config = json.loads((folder/('full_tuning_config.json' if full else 'soft_prompt_config.json')).read_text())
+        required = ({'full_tuning_config.json', 'model.safetensors', 'config.json'} if full
+                    else {'soft_prompt_config.json', 'soft_prompt.safetensors'})
         if training:
             required.add('training_state.pt')
         if (folder/'checkpoint.json').exists():
@@ -81,13 +87,26 @@ def resolve_checkpoint(folder, training=True):
 
 def publish_checkpoint(model, folder, prompt_config, training_state=None):
     """Write/fsync all files before publishing; retain two complete generations."""
+    return _publish(folder, prompt_config['global_step'],
+                    lambda staging: save_soft_prompt(model, staging, prompt_config), training_state)
+
+
+def publish_full_checkpoint(model, folder, config, training_state=None):
+    """Save complete HF weights with the same durable pointer/recovery protocol."""
+    def save(staging):
+        model.save_pretrained(staging, safe_serialization=True)
+        (staging/'full_tuning_config.json').write_text(json.dumps(config, indent=2)+'\n')
+    return _publish(folder, config['global_step'], save, training_state)
+
+
+def _publish(folder, step, save, training_state):
     folder = Path(folder)
     store = folder.parent/'checkpoints'/folder.name
     store.mkdir(parents=True, exist_ok=True)
-    name = f"step-{prompt_config['global_step']:012d}-{time.time_ns()}"
+    name = f"step-{step:012d}-{time.time_ns()}"
     staging = store/('.'+name+'.tmp')
     staging.mkdir()
-    save_soft_prompt(model, staging, prompt_config)
+    save(staging)
     if training_state is not None:
         torch.save(training_state, staging/'training_state.pt')
     _seal(staging)
