@@ -1,0 +1,157 @@
+{
+  "utterances": 1007,
+  "audio_hours": 1.022755291005291,
+  "reference_words": 8923,
+  "hits": 7976,
+  "substitutions": 871,
+  "deletions": 76,
+  "insertions": 167,
+  "wer_percent": 12.484590384399866,
+  "generation_limit_warnings": 0,
+  "wer_ci95": [
+    11.568204747497973,
+    13.496246313178293
+  ],
+  "by_accent": {
+    "Arabic": {
+      "utterances": 167,
+      "audio_hours": 0.18322789745527843,
+      "reference_words": 1484,
+      "hits": 1346,
+      "substitutions": 133,
+      "deletions": 5,
+      "insertions": 33,
+      "wer_percent": 11.522911051212938,
+      "generation_limit_warnings": 0
+    },
+    "Hindi": {
+      "utterances": 168,
+      "audio_hours": 0.14406914840010077,
+      "reference_words": 1487,
+      "hits": 1367,
+      "substitutions": 106,
+      "deletions": 14,
+      "insertions": 19,
+      "wer_percent": 9.347679892400807,
+      "generation_limit_warnings": 0
+    },
+    "Korean": {
+      "utterances": 168,
+      "audio_hours": 0.1659941484001008,
+      "reference_words": 1488,
+      "hits": 1349,
+      "substitutions": 130,
+      "deletions": 9,
+      "insertions": 20,
+      "wer_percent": 10.685483870967742,
+      "generation_limit_warnings": 0
+    },
+    "Mandarin": {
+      "utterances": 168,
+      "audio_hours": 0.16862852733686068,
+      "reference_words": 1488,
+      "hits": 1267,
+      "substitutions": 197,
+      "deletions": 24,
+      "insertions": 36,
+      "wer_percent": 17.271505376344088,
+      "generation_limit_warnings": 0
+    },
+    "Spanish": {
+      "utterances": 168,
+      "audio_hours": 0.18642380322499372,
+      "reference_words": 1488,
+      "hits": 1315,
+      "substitutions": 161,
+      "deletions": 12,
+      "insertions": 33,
+      "wer_percent": 13.844086021505376,
+      "generation_limit_warnings": 0
+    },
+    "Vietnamese": {
+      "utterances": 168,
+      "audio_hours": 0.17441176618795667,
+      "reference_words": 1488,
+      "hits": 1332,
+      "substitutions": 144,
+      "deletions": 12,
+      "insertions": 26,
+      "wer_percent": 12.231182795698924,
+      "generation_limit_warnings": 0
+    }
+  },
+  "by_speaker_id": {
+    "ABA": {
+      "utterances": 167,
+      "audio_hours": 0.18322789745527843,
+      "reference_words": 1484,
+      "hits": 1346,
+      "substitutions": 133,
+      "deletions": 5,
+      "insertions": 33,
+      "wer_percent": 11.522911051212938,
+      "generation_limit_warnings": 0
+    },
+    "ERMS": {
+      "utterances": 168,
+      "audio_hours": 0.18642380322499372,
+      "reference_words": 1488,
+      "hits": 1315,
+      "substitutions": 161,
+      "deletions": 12,
+      "insertions": 33,
+      "wer_percent": 13.844086021505376,
+      "generation_limit_warnings": 0
+    },
+    "NCC": {
+      "utterances": 168,
+      "audio_hours": 0.16862852733686068,
+      "reference_words": 1488,
+      "hits": 1267,
+      "substitutions": 197,
+      "deletions": 24,
+      "insertions": 36,
+      "wer_percent": 17.271505376344088,
+      "generation_limit_warnings": 0
+    },
+    "PNV": {
+      "utterances": 168,
+      "audio_hours": 0.17441176618795667,
+      "reference_words": 1488,
+      "hits": 1332,
+      "substitutions": 144,
+      "deletions": 12,
+      "insertions": 26,
+      "wer_percent": 12.231182795698924,
+      "generation_limit_warnings": 0
+    },
+    "TNI": {
+      "utterances": 168,
+      "audio_hours": 0.14406914840010077,
+      "reference_words": 1487,
+      "hits": 1367,
+      "substitutions": 106,
+      "deletions": 14,
+      "insertions": 19,
+      "wer_percent": 9.347679892400807,
+      "generation_limit_warnings": 0
+    },
+    "YKWK": {
+      "utterances": 168,
+      "audio_hours": 0.1659941484001008,
+      "reference_words": 1488,
+      "hits": 1349,
+      "substitutions": 130,
+      "deletions": 9,
+      "insertions": 20,
+      "wer_percent": 10.685483870967742,
+      "generation_limit_warnings": 0
+    }
+  },
+  "evaluation_seconds": 282.7981115839211,
+  "real_time_factor": 0.0768072594553092,
+  "domain": "target",
+  "predictions_file": "l2_val_dual.predictions.jsonl",
+  "cuda_peak_allocated_bytes_this_session": null,
+  "mps_max_observed_allocated_bytes_this_session": 2910357504
+}

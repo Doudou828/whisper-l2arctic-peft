@@ -1,0 +1,12 @@
+{
+  "model_sha256": "eb968ff3fe68196ba5ed3b058bd83708a7367790575098b09511703d6fd188c9",
+  "manifest_sha256": "8dfd66ee28d420385e677ba3524e87911fc0e68b9bbc992c9da48d8f1243934b",
+  "selected_utterances": 1007,
+  "device": "mps",
+  "dtype": "float32",
+  "batch_size": 8,
+  "normalizer": "english",
+  "num_beams": 1,
+  "max_new_tokens": 424,
+  "transformers": "4.57.1"
+}

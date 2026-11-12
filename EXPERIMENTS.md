@@ -274,7 +274,8 @@ These are single-seed experiments. Gains and forgetting are percentage points.
 
 ## F001 — Full-parameter supervised fine-tuning (Apple M5)
 
-- Status: **Running; final metrics pending.** Run: `runs/full_sft_lr1e-5_mps/`.
+- Status: **Completed and independently verified (2026-11-12).** Run:
+  `runs/full_sft_lr1e-5_mps/`; results: `results/full_sft_lr1e-5_mps/`.
 - Train all **241,734,912** Whisper-small parameters, encoder and decoder, from
   the original local base (not a previously adapted prompt/LoRA model).
 - Same full 9,411 dual training / 1,007 validation utterances and seed 18781 as
@@ -298,8 +299,71 @@ These are single-seed experiments. Gains and forgetting are percentage points.
   Smoke metrics are excluded from formal results.
 - Smoke update times were 18.27 / 16.58 seconds (effective batch 16). Sampled MPS
   tensor allocation reached 3,884,590,336 bytes (3.62 GiB), not total unified RAM
-  or a true peak. Initial runtime estimate: 8–10 training hours plus validation,
-  checkpoint I/O and final evaluation; sustained thermal behavior may change it.
+  or a true peak. The initial 8–10 hour training estimate was optimistic;
+  the formal run required 11.03 training hours, excluding validation and I/O.
+
+Full-validation history (all 1,007 utterances / 8,923 reference words each time):
+
+| Epoch | Update | Validation WER (%) | Selected |
+|---|---:|---:|---|
+| 1 | 589 | 13.269080 | |
+| 2 | 1178 | 13.638911 | |
+| 3 | 1767 | 12.484590 | Best full-validation WER |
+
+The selected full model was epoch 3, before either test domain was evaluated.
+Its weights SHA-256 is
+`d6ed44d86a6e9212320edab5de1e31e22062d64421327a5edf20d9d560ccb732`.
+This matches the epoch-3 validation model hash and final evaluation protocol.
+
+| Test domain | Utterances | Reference words | S / D / I | WER (%) | Matched baseline (%) | Change (pp) |
+|---|---:|---:|---|---:|---:|---:|
+| L2-ARCTIC dual | 1,011 | 9,027 | 1,092 / 97 / 204 | 15.431483 | 15.298549 | Target gain **-0.132935** |
+| LibriSpeech test-clean | 2,620 | 53,027 | 2,319 / 308 / 378 | 5.666924 | 3.385068 | Source forgetting **+2.281856** |
+
+Gain is baseline minus adapted target WER; forgetting is adapted minus baseline
+source WER. Thus F001 did not improve the target domain and showed substantial
+source-domain forgetting under this configuration. Both prompt runs had lower
+validation WER (P001: 10.400090%; P002: 10.433711%) and lower target test WER
+(13.470699% / 13.958126%), with only +0.039602 pp source forgetting each.
+P001 remains the prompt choice by validation WER. These single-seed results
+describe the tested settings; they do not establish that full SFT always loses
+to soft prompts. No additional hyperparameter runs were performed.
+
+| Recorded phase | Seconds | Hours |
+|---|---:|---:|
+| Training updates | 39,691.37 | 11.0254 |
+| Three complete validation passes | 996.84 | 0.2769 |
+| Checkpoint publication | 322.68 | 0.0896 |
+| Final L2 test evaluation | 308.42 | 0.0857 |
+| Final LibriSpeech test evaluation | 983.42 | 0.2732 |
+
+The uninterrupted formal session ran from 2026-11-12 03:51:39 UTC to
+15:36:55 UTC, about 11 h 45 min including evaluation and orchestration.
+Phase counters measure their respective code regions, so their sum is not an
+exact wall-time measurement. The existing matched baseline predictions were
+resumed from cache, with no additional baseline inference. Its incidental load
+time/timestamp rewrite was excluded from this results commit.
+
+The 16 GB M5 Air completed all 1,767 updates without an out-of-memory error.
+Maximum sampled MPS tensor allocation was 3,887,867,136 bytes (3.62 GiB).
+This is neither a true allocation peak nor total process/unified RAM; it omits
+CPU allocations, driver/cache memory and allocations between sampling points.
+The selected weight file is 966,995,080 bytes; optimizer/RNG state and retained
+backup snapshots require additional disk space. Full weights and resumable
+snapshots remain local. Training time was roughly 4.0 times P001 and 3.6 times
+P002 on the same device, with different microbatch/checkpointing settings.
+
+Independent verification recomputed every normalized per-utterance JiWER
+alignment and corpus S/D/I count, checked complete unique IDs, references,
+audio paths and audio-header durations, and verified all nine LibriSpeech
+recordings longer than 30 seconds. All validation and test outputs had zero
+generation-limit warnings. The log contains only the benign Transformers
+save-time warning that moves generation fields from model config to generation
+config; no failed generation or traceback occurred. Base/tokenizer, train/val/
+test manifest and selected checkpoint hashes were checked against the saved
+protocol; baseline and F001 decoding settings match. See
+`results/full_sft_lr1e-5_mps/independent_verification.json` for audit counts and
+hashes. All 18 evaluator, prompt and full-SFT unit tests passed after completion.
 
 ```bash
 .venv/bin/python -u scripts/train_full.py \
