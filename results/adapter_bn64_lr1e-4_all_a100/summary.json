@@ -1,0 +1,103 @@
+{
+  "config": {
+    "model": "openai/whisper-small",
+    "adapter": "runs/adapter_bn64_lr1e-4_all_a100/best",
+    "sets": [
+      "l2_val",
+      "l2_test",
+      "ls_dev",
+      "ls_test"
+    ],
+    "out_dir": "results/adapter_bn64_lr1e-4_all_a100",
+    "batch_size": 64,
+    "num_beams": 1,
+    "dtype": "float16",
+    "num_workers": 8,
+    "max_samples": null,
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "normalizer": "whisper EnglishTextNormalizer",
+    "decoding": "greedy"
+  },
+  "results": {
+    "l2_val": {
+      "wer": 10.170250896057349,
+      "words": 8928,
+      "sub": 742,
+      "del": 93,
+      "ins": 73,
+      "ci95": [
+        9.37147617422184,
+        11.117419949786777
+      ],
+      "per_accent": {
+        "Arabic": 7.06,
+        "Chinese": 13.84,
+        "Hindi": 5.11,
+        "Korean": 6.25,
+        "Spanish": 8.06,
+        "Vietnamese": 20.7
+      },
+      "utts": 1008,
+      "audio_hours": 1.024,
+      "long_form_utts": 0,
+      "decode_sec": 13.8,
+      "rtf": 0.00375
+    },
+    "l2_test": {
+      "wer": 12.283362218370884,
+      "words": 9232,
+      "sub": 902,
+      "del": 106,
+      "ins": 126,
+      "ci95": [
+        11.34675759432859,
+        13.348924442506776
+      ],
+      "per_accent": {
+        "Arabic": 11.5,
+        "Chinese": 12.35,
+        "Hindi": 9.95,
+        "Korean": 7.99,
+        "Spanish": 8.51,
+        "Vietnamese": 23.39
+      },
+      "utts": 1032,
+      "audio_hours": 1.003,
+      "long_form_utts": 0,
+      "decode_sec": 13.5,
+      "rtf": 0.00373
+    },
+    "ls_dev": {
+      "wer": 3.894302711777802,
+      "words": 54798,
+      "sub": 1644,
+      "del": 268,
+      "ins": 222,
+      "ci95": [
+        3.6716387006781743,
+        4.124019088771574
+      ],
+      "utts": 2703,
+      "audio_hours": 5.388,
+      "long_form_utts": 9,
+      "decode_sec": 70.3,
+      "rtf": 0.00363
+    },
+    "ls_test": {
+      "wer": 3.730175193769212,
+      "words": 53027,
+      "sub": 1518,
+      "del": 244,
+      "ins": 216,
+      "ci95": [
+        3.51139244291117,
+        3.9849445050428107
+      ],
+      "utts": 2620,
+      "audio_hours": 5.403,
+      "long_form_utts": 9,
+      "decode_sec": 65.1,
+      "rtf": 0.00335
+    }
+  }
+}

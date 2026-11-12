@@ -1,0 +1,21 @@
+{
+  "method": "adapter_seq_bn",
+  "adapter_name": "l2_arctic_adapter",
+  "placement": "decoder",
+  "bottleneck_dim": 64,
+  "reduction_factor": 12,
+  "non_linearity": "gelu",
+  "lr": 0.0001,
+  "train_fraction": 1.0,
+  "train_utts": 9302,
+  "trainable_params": 1189632,
+  "total_params": 244114176,
+  "trainable_pct": 0.487,
+  "steps_run": 1600,
+  "best_step": 1000,
+  "best_val_wer": 9.753,
+  "step0_val_wer": 12.665,
+  "train_time_sec": 308.1,
+  "peak_gpu_mem_gb": 2.26,
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

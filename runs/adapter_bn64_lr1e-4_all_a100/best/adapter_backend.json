@@ -1,0 +1,10 @@
+{
+  "backend": "adapters",
+  "adapter_name": "l2_arctic_adapter",
+  "library": "adapterhub",
+  "placement": "all",
+  "bottleneck_dim": 64,
+  "reduction_factor": 12,
+  "non_linearity": "gelu",
+  "base_model": "openai/whisper-small"
+}
