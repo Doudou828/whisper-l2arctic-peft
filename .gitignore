@@ -1,67 +1,21 @@
-# Dataset directories: raw recordings, transcripts, and generated manifests
-data/
-dataset/
-datasets/
-corpora/
-l2arctic_release_v5.0/
-l2arctic_release*/
-librispeech/
-LibriSpeech/
-
-# Audio and dataset archives, including files placed outside the directories above
-*.[wW][aA][vV]
-*.[fF][lL][aA][cC]
-*.mp3
-*.m4a
-*.ogg
-*.opus
-*.aif
-*.aiff
-*.sph
-*.tar
-*.tgz
-*.gz
-*.bz2
-*.xz
-*.zip
-*.7z
-*.rar
-*.arrow
-*.parquet
-
-# Downloaded models, feature caches, and training checkpoints
-models/
-checkpoints/
-checkpoint-*/
-*.safetensors
-*.bin
-*.pt
-*.pth
-*.ckpt
-*.onnx
-*.tmp
-.training.lock
-.experiment-log.lock
-*.npy
-*.npz
-
-# Environments and caches
+__pycache__/
+*.py[cod]
+.DS_Store
 .venv/
 venv/
-__pycache__/
-*.pyc
-.cache/
-.pytest_cache/
-.ipynb_checkpoints/
+.tools/
+_remote/
+remote_diff_report.txt
 
-# Local diagnostics; keep deliberate experiment summaries and configurations tracked
-logs/
-wandb/
-tensorboard/
-.vscode/
-.DS_Store
-/results/smoke_*/
-/runs/smoke_*/
-/runs/*/last/
-/runs/*/best/
-/18781_Proposal.pdf
+# datasets / audio (not experiment outputs)
+data/
+l2arctic_release_v5.0/
+librispeech/
+models/
+*.wav
+*.flac
+*.mp3
+*.zip
+*.tar
+*.tar.gz
+runs/**/pytorch_model_head.bin
