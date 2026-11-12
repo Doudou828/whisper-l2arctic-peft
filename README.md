@@ -26,7 +26,21 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 | `results/<run>/` | WER, per-accent results, provenance, and per-utterance hypotheses; legacy and current schemas are documented in `EVALUATION_README.md` |
 | `runs/<run>/` | Training configs, logs, summaries, and AdapterHub weight files (`pytorch_adapter.bin`, etc.) |
 
-Datasets are not in the repository. Adapter run directories under `runs/adapter_*` and metrics under `results/adapter_*` are tracked; GitHub rejects single files >100MB, so oversized `pytorch_model_head.bin` files need Git LFS (see below).
+Datasets are not in the repository. Adapter metrics under `results/adapter_*` /
+`results/grid_summary_a100` / `results/baseline_whisper-small_a100` and adapter
+checkpoints under `runs/adapter_*` (including `pytorch_adapter.bin`) are tracked.
+GitHub rejects single files over **100MB**, so oversized `pytorch_model_head.bin`
+(~152MB) are listed in `.gitignore` and stay on Drive/local unless you enable
+[Git LFS](https://git-lfs.com):
+
+```bash
+brew install git-lfs && git lfs install
+git lfs track "runs/**/pytorch_model_head.bin"
+# remove that path from .gitignore, then:
+git add .gitattributes runs/**/pytorch_model_head.bin
+git commit -m "Add large adapter head weights via Git LFS"
+git push
+```
 
 There is one evaluation entry point: `scripts/eval_whisper.py`. The former local
 `evaluate_whisper.py` has been consolidated into it. The two L2-ARCTIC split
