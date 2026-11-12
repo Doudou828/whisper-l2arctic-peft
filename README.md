@@ -65,9 +65,28 @@ Historical training environment: Colab Pro, NVIDIA L4, torch 2.14, transformers 
 | LoRA enc, r32, lr 5e-4, SA | 2.15% | 10.64 | 4.40 |
 | LoRA enc, r32, lr 2e-4, SA | 2.15% | 10.29 | 4.25 |
 | LoRA enc, r32, lr 1e-4, SA | 2.15% | 9.93 | 4.30 |
-| LoRA enc, r32, lr 5e-5, SA | 2.15% | **9.82** | **3.72** |
+| LoRA enc, r32, lr 5e-5, SA | 2.15% | 9.82 | 3.72 |
+| LoRA enc, r32, lr 2e-5, SA | 2.15% | **9.63** | 3.66 |
+| LoRA enc, r8, lr 2e-5, SA | 0.55% | 9.81 | **3.48** |
+| LoRA enc, r64, lr 2e-5, SA | 4.21% | 9.94 | 3.70 |
 
-Baseline test: L2 test 15.33, LS test 3.39.
+## Final LoRA test results (WER %, 95% bootstrap CI, NVIDIA L4)
+
+Model selection on `l2_val` only; each model evaluated once on the test sets. Gain and
+forgetting are relative to the L4 baseline in `results/baseline_whisper-small/`.
+
+| Model | Trainable | L2 test | Δ (gain) | LS test | Δ (forgetting) |
+|---|---|---|---|---|---|
+| whisper-small baseline | – | 15.33 [14.24, 16.47] | – | 3.39 [3.14, 3.64] | – |
+| LoRA enc r32 lr 2e-5 SA (selected) | 2.15% | **12.81** [11.77, 13.84] | −2.52 | 3.52 [3.30, 3.78] | +0.13 |
+| LoRA enc r8 lr 2e-5 SA | 0.55% | 13.03 [11.95, 14.09] | −2.30 | **3.37** [3.16, 3.60] | −0.02 |
+
+Per-accent L2 test WER (baseline → LoRA r32): Arabic 22.83 → 18.64, Hindi 6.82 → 5.78,
+Korean 6.82 → 6.56, Mandarin 18.50 → 15.24, Spanish 9.03 → 9.29, Vietnamese 28.98 → 22.09.
+
+LoRA results above were produced with the earlier (pre-unification) `eval_whisper.py`
+on Colab; they use the same protocol (greedy, EnglishTextNormalizer, corpus WER) and
+the legacy `summary.json` / `*.hyp.jsonl` schema described in `EVALUATION_README.md`.
 
 ## Independent Apple M5 baseline reproduction
 
