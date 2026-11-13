@@ -312,31 +312,30 @@ LoRA adapter weights (`adapter_model.safetensors`) stay on Google Drive and are 
 ## Bottleneck adapter results (WER %, NVIDIA A100)
 
 Protocol: greedy, Whisper EnglishTextNormalizer, corpus WER, seed 18781.
-Baseline and adapted numbers below were measured on the **same A100 eval pass**
-(full `l2_val` / `l2_test` / `ls_dev` / `ls_test` manifests). Gain / forgetting
-use that A100 baseline (not the L4 LoRA baseline).
-
-**A100 baseline (whisper-small, no adapter):** L2 val 11.46 · L2 test 13.70 · LS dev 3.43 · LS test 3.38.
+Adapted WERs were measured on A100 (full `l2_val` / `l2_test` / `ls_dev` /
+`ls_test`). Gain / forgetting use the **same shared baseline as LoRA** in
+`results/baseline_whisper-small/` (L2 val 11.35 · L2 test 15.33 · LS dev 3.42 ·
+LS test 3.39), so PEFT methods are comparable in one table scale.
 
 ### Encoder-only grid (bn × lr)
 
 | Run | Place | bn | lr | Best step | L2 val | L2 test | LS test | Δls_test (forget) | Δl2_test (gain) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| adapter_bn64_lr1e-4_a100 (**A**, selected) | encoder | 64 | 1e-4 | 1000 | 10.46 | **11.85** | **3.82** | +0.44 | −1.85 |
-| adapter_bn128_lr1e-4_a100 | encoder | 128 | 1e-4 | 1200 | 10.34 | 11.96 | 4.08 | +0.71 | −1.74 |
-| adapter_bn32_lr3e-4_a100 | encoder | 32 | 3e-4 | 600 | 10.69 | 11.96 | 3.75 | +0.37 | −1.74 |
-| adapter_bn64_lr3e-4_a100 | encoder | 64 | 3e-4 | 1200 | 10.34 | 12.24 | 4.18 | +0.80 | −1.46 |
-| adapter_bn32_lr1e-4_a100 | encoder | 32 | 1e-4 | 600 | 10.69 | 12.26 | 3.60 | +0.22 | −1.44 |
-| adapter_bn128_lr3e-4_a100 | encoder | 128 | 3e-4 | 1000 | 10.26 | 12.54 | 5.29 | +1.91 | −1.16 |
+| adapter_bn64_lr1e-4_a100 (**A**, selected) | encoder | 64 | 1e-4 | 1000 | 10.46 | **11.85** | **3.82** | +0.43 | **−3.48** |
+| adapter_bn128_lr1e-4_a100 | encoder | 128 | 1e-4 | 1200 | 10.34 | 11.96 | 4.08 | +0.69 | −3.37 |
+| adapter_bn32_lr3e-4_a100 | encoder | 32 | 3e-4 | 600 | 10.69 | 11.96 | 3.75 | +0.36 | −3.37 |
+| adapter_bn64_lr3e-4_a100 | encoder | 64 | 3e-4 | 1200 | 10.34 | 12.24 | 4.18 | +0.79 | −3.09 |
+| adapter_bn32_lr1e-4_a100 | encoder | 32 | 1e-4 | 600 | 10.69 | 12.26 | 3.60 | +0.21 | −3.07 |
+| adapter_bn128_lr3e-4_a100 | encoder | 128 | 3e-4 | 1000 | 10.26 | 12.54 | 5.29 | +1.90 | −2.79 |
 
 ### Placement study (matched lr=1e-4)
 
 | Exp | Place | bn | Trainable (approx.) | L2 val | L2 test | LS test | Δls_test | Δl2_test |
 |---|---|---:|---|---:|---:|---:|---:|---:|
-| **A** | encoder | 64 | ~1.19M | 10.46 | **11.85** | 3.82 | +0.44 | **−1.85** |
-| **B** | enc+dec | 32 | ~capacity-controlled | 10.25 | **11.72** | 3.95 | +0.58 | −1.98 |
-| **C** | enc+dec | 64 | ~2.38M | **10.17** | 12.28 | 3.73 | +0.35 | −1.42 |
-| **D** | decoder | 64 | ~1.19M | 11.02 | 12.54 | 4.42 | +1.04 | −1.16 |
+| **A** | encoder | 64 | ~1.19M | 10.46 | 11.85 | 3.82 | +0.43 | **−3.48** |
+| **B** | enc+dec | 32 | ~capacity-controlled | 10.25 | **11.72** | 3.95 | +0.56 | −3.61 |
+| **C** | enc+dec | 64 | ~2.38M | **10.17** | 12.28 | 3.73 | +0.34 | −3.05 |
+| **D** | decoder | 64 | ~1.19M | 11.02 | 12.54 | 4.42 | +1.03 | −2.79 |
 
 Takeaways: encoder-only bn64 lr1e-4 (**A**) is the robust default (strong L2 test, modest forgetting).
 Decoder-only (**D**) underperforms A at matched capacity. Encoder+decoder bn64 (**C**) can look
