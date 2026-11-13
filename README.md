@@ -74,10 +74,10 @@ so all methods share one CLI.
 python3 scripts/eval_whisper.py --sets l2_val l2_test ls_dev ls_test --out_dir results/baseline_unified
 
 # LoRA (encoder-only, SpecAugment)
-python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr5e-5_sa --lora_scope encoder --spec_augment \
-    --rank 32 --alpha 64 --lr 5e-5
-python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr5e-5_sa/best --sets l2_val ls_dev \
-    --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa_eval
+python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr2e-5_sa --lora_scope encoder --spec_augment \
+    --rank 32 --alpha 64 --lr 2e-5 --patience 6
+python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr2e-5_sa/best --sets l2_val ls_dev \
+    --batch_size 64 --out_dir results/lora_enc_r32_lr2e-5_sa_eval
 ```
 
 ### Bottleneck adapter tuning (AdapterHub SeqBn)
@@ -263,66 +263,79 @@ reports. Checkpoint weights, `best/` and `last/` pointers, and `checkpoints/`
 snapshots remain local; restore the complete run directory separately before
 resuming or evaluating a prompt from a fresh clone.
 
-## Results so far (WER %, dev sets)
+## LoRA results (WER %, NVIDIA L4)
 
-| Run | Trainable | L2 val | LS dev |
-|---|---|---|---|
-| whisper-small baseline | – | 11.35 | 3.42 |
-| LoRA enc+dec, r32, lr 5e-4 | 5.09% | 11.35 (best = step 0, overfits) | 3.42 |
-| LoRA enc, r32, lr 5e-4, SA | 2.15% | 10.64 | 4.40 |
-| LoRA enc, r32, lr 2e-4, SA | 2.15% | 10.29 | 4.25 |
-| LoRA enc, r32, lr 1e-4, SA | 2.15% | 9.93 | 4.30 |
-| LoRA enc, r32, lr 5e-5, SA | 2.15% | 9.82 | 3.72 |
-| LoRA enc, r32, lr 2e-5, SA | 2.15% | **9.63** | 3.66 |
-| LoRA enc, r8, lr 2e-5, SA | 0.55% | 9.81 | **3.48** |
-| LoRA enc, r64, lr 2e-5, SA | 4.21% | 9.94 | 3.70 |
+Protocol: greedy, Whisper EnglishTextNormalizer, corpus WER, 95% bootstrap CI (1000 utterance
+resamples, seed 18781). Gain / forgetting are relative to the L4 baseline in
+`results/baseline_whisper-small/` (L2 val 11.35 · L2 test 15.33 · LS dev 3.42 · LS test 3.39).
+Model selection uses `l2_val` only (R5); test results of the other runs are reported for analysis.
 
-## Final LoRA test results (WER %, 95% bootstrap CI, NVIDIA L4)
+Common setup: rank r with α = 2r, LoRA dropout 0.05, targets `q_proj k_proj v_proj out_proj fc1 fc2`
+in every block of the selected stack(s), AdamW (wd 0.01), linear schedule with 100 warmup steps,
+batch 16, ≤ 3 epochs (1,764 steps), bf16 autocast, validation on full `l2_val` every 100 steps,
+early-stopping patience 4 (6 for lr 2e-5), seed 18781. SpecAugment (time/freq mask prob 0.05,
+length 10) for encoder-only runs.
 
-Model selection on `l2_val` only; each model evaluated once on the test sets. Gain and
-forgetting are relative to the L4 baseline in `results/baseline_whisper-small/`.
+| Exp | Run | Place | r | lr | Trainable | Best step | L2 val | LS dev | L2 test | LS test | Δls_test (forget) | Δl2_test (gain) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| R0 | `lora_r32_lr5e-4` | enc+dec | 32 | 5e-4 | 12.98M (5.09%) | 0 | 11.35 | 3.42 | 15.33 | 3.39 | +0.00 | 0.00 |
+| R1 | `lora_enc_r32_lr5e-4_sa` | encoder | 32 | 5e-4 | 5.31M (2.15%) | 200 | 10.64 | 4.40 | 14.64 | 4.35 | +0.96 | −0.69 |
+| R2 | `lora_enc_r32_lr2e-4_sa` | encoder | 32 | 2e-4 | 5.31M (2.15%) | 600 | 10.29 | 4.25 | 13.13 | 4.07 | +0.68 | −2.20 |
+| R3 | `lora_enc_r32_lr1e-4_sa` | encoder | 32 | 1e-4 | 5.31M (2.15%) | 1000 | 9.93 | 4.30 | 13.46 | 4.10 | +0.71 | −1.87 |
+| R4 | `lora_enc_r32_lr5e-5_sa` | encoder | 32 | 5e-5 | 5.31M (2.15%) | 500 | 9.82 | 3.72 | **12.76** | 3.51 | +0.12 | **−2.57** |
+| **R5** | `lora_enc_r32_lr2e-5_sa` (**selected**) | encoder | 32 | 2e-5 | 5.31M (2.15%) | 1100 | **9.63** | 3.66 | 12.81 | 3.52 | +0.13 | −2.52 |
+| R6 | `lora_enc_r8_lr2e-5_sa` | encoder | 8 | 2e-5 | 1.33M (0.55%) | 1400 | 9.81 | **3.48** | 13.03 | **3.37** | **−0.02** | −2.30 |
+| R7 | `lora_enc_r64_lr2e-5_sa` | encoder | 64 | 2e-5 | 10.62M (4.21%) | 700 | 9.94 | 3.70 | 13.08 | 3.52 | +0.13 | −2.25 |
 
-| Model | Trainable | L2 test | Δ (gain) | LS test | Δ (forgetting) |
-|---|---|---|---|---|---|
-| whisper-small baseline | – | 15.33 [14.24, 16.47] | – | 3.39 [3.14, 3.64] | – |
-| LoRA enc r32 lr 2e-5 SA (selected) | 2.15% | **12.81** [11.77, 13.84] | −2.52 | 3.52 [3.30, 3.78] | +0.13 |
-| LoRA enc r8 lr 2e-5 SA | 0.55% | 13.03 [11.95, 14.09] | −2.30 | **3.37** [3.16, 3.60] | −0.02 |
+Test-set 95% CIs: baseline L2 [14.24, 16.47] / LS [3.14, 3.64]; R5 L2 [11.77, 13.84] / LS [3.30, 3.78];
+R6 L2 [11.95, 14.09] / LS [3.16, 3.60]. Per-run CIs and per-accent WER are in `results/<run>/summary.json`.
 
-Per-accent L2 test WER (baseline → LoRA r32): Arabic 22.83 → 18.64, Hindi 6.82 → 5.78,
+Per-accent L2 test WER (baseline → R5): Arabic 22.83 → 18.64, Hindi 6.82 → 5.78,
 Korean 6.82 → 6.56, Mandarin 18.50 → 15.24, Spanish 9.03 → 9.29, Vietnamese 28.98 → 22.09.
 
-LoRA results above were produced with the earlier (pre-unification) `eval_whisper.py`
-on Colab; they use the same protocol (greedy, EnglishTextNormalizer, corpus WER) and
-the legacy `summary.json` / `*.hyp.jsonl` schema described in `EVALUATION_README.md`.
+Takeaways: encoder+decoder LoRA (R0) memorizes the 792 training sentences and never beats the
+unadapted model, so all other runs are encoder-only. A low learning rate (≤ 5e-5) is the key
+factor: forgetting drops from +0.7–1.0 to about +0.1 points while the L2 gain stays the largest.
+Rank 32 is sufficient (r64 is not better); r8 keeps most of the gain with no forgetting.
+
+LoRA numbers were produced on Colab with the pre-unification evaluator, kept as
+`scripts/eval_whisper_legacy.py` (same protocol; legacy `summary.json` / `*.hyp.jsonl` schema
+described in `EVALUATION_README.md`). Reproduce a test evaluation with:
+
+```bash
+python3 scripts/eval_whisper_legacy.py --adapter runs/lora_enc_r32_lr2e-5_sa/best \
+    --sets l2_val l2_test ls_dev ls_test --batch_size 64 --out_dir results/lora_enc_r32_lr2e-5_sa_repro
+```
+
+LoRA adapter weights (`adapter_model.safetensors`) stay on Google Drive and are not tracked.
 
 ## Bottleneck adapter results (WER %, NVIDIA A100)
 
 Protocol: greedy, Whisper EnglishTextNormalizer, corpus WER, seed 18781.
-Baseline and adapted numbers below were measured on the **same A100 eval pass**
-(full `l2_val` / `l2_test` / `ls_dev` / `ls_test` manifests). Gain / forgetting
-use that A100 baseline (not the L4 LoRA baseline).
-
-**A100 baseline (whisper-small, no adapter):** L2 val 11.46 · L2 test 13.70 · LS dev 3.43 · LS test 3.38.
+Adapted WERs were measured on A100 (full `l2_val` / `l2_test` / `ls_dev` /
+`ls_test`). Gain / forgetting use the **same shared baseline as LoRA** in
+`results/baseline_whisper-small/` (L2 val 11.35 · L2 test 15.33 · LS dev 3.42 ·
+LS test 3.39), so PEFT methods are comparable in one table scale.
 
 ### Encoder-only grid (bn × lr)
 
 | Run | Place | bn | lr | Best step | L2 val | L2 test | LS test | Δls_test (forget) | Δl2_test (gain) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| adapter_bn64_lr1e-4_a100 (**A**, selected) | encoder | 64 | 1e-4 | 1000 | 10.46 | **11.85** | **3.82** | +0.44 | −1.85 |
-| adapter_bn128_lr1e-4_a100 | encoder | 128 | 1e-4 | 1200 | 10.34 | 11.96 | 4.08 | +0.71 | −1.74 |
-| adapter_bn32_lr3e-4_a100 | encoder | 32 | 3e-4 | 600 | 10.69 | 11.96 | 3.75 | +0.37 | −1.74 |
-| adapter_bn64_lr3e-4_a100 | encoder | 64 | 3e-4 | 1200 | 10.34 | 12.24 | 4.18 | +0.80 | −1.46 |
-| adapter_bn32_lr1e-4_a100 | encoder | 32 | 1e-4 | 600 | 10.69 | 12.26 | 3.60 | +0.22 | −1.44 |
-| adapter_bn128_lr3e-4_a100 | encoder | 128 | 3e-4 | 1000 | 10.26 | 12.54 | 5.29 | +1.91 | −1.16 |
+| adapter_bn64_lr1e-4_a100 (**A**, selected) | encoder | 64 | 1e-4 | 1000 | 10.46 | **11.85** | **3.82** | +0.43 | **−3.48** |
+| adapter_bn128_lr1e-4_a100 | encoder | 128 | 1e-4 | 1200 | 10.34 | 11.96 | 4.08 | +0.69 | −3.37 |
+| adapter_bn32_lr3e-4_a100 | encoder | 32 | 3e-4 | 600 | 10.69 | 11.96 | 3.75 | +0.36 | −3.37 |
+| adapter_bn64_lr3e-4_a100 | encoder | 64 | 3e-4 | 1200 | 10.34 | 12.24 | 4.18 | +0.79 | −3.09 |
+| adapter_bn32_lr1e-4_a100 | encoder | 32 | 1e-4 | 600 | 10.69 | 12.26 | 3.60 | +0.21 | −3.07 |
+| adapter_bn128_lr3e-4_a100 | encoder | 128 | 3e-4 | 1000 | 10.26 | 12.54 | 5.29 | +1.90 | −2.79 |
 
 ### Placement study (matched lr=1e-4)
 
 | Exp | Place | bn | Trainable (approx.) | L2 val | L2 test | LS test | Δls_test | Δl2_test |
 |---|---|---:|---|---:|---:|---:|---:|---:|
-| **A** | encoder | 64 | ~1.19M | 10.46 | **11.85** | 3.82 | +0.44 | **−1.85** |
-| **B** | enc+dec | 32 | ~capacity-controlled | 10.25 | **11.72** | 3.95 | +0.58 | −1.98 |
-| **C** | enc+dec | 64 | ~2.38M | **10.17** | 12.28 | 3.73 | +0.35 | −1.42 |
-| **D** | decoder | 64 | ~1.19M | 11.02 | 12.54 | 4.42 | +1.04 | −1.16 |
+| **A** | encoder | 64 | ~1.19M | 10.46 | 11.85 | 3.82 | +0.43 | **−3.48** |
+| **B** | enc+dec | 32 | ~capacity-controlled | 10.25 | **11.72** | 3.95 | +0.56 | −3.61 |
+| **C** | enc+dec | 64 | ~2.38M | **10.17** | 12.28 | 3.73 | +0.34 | −3.05 |
+| **D** | decoder | 64 | ~1.19M | 11.02 | 12.54 | 4.42 | +1.03 | −2.79 |
 
 Takeaways: encoder-only bn64 lr1e-4 (**A**) is the robust default (strong L2 test, modest forgetting).
 Decoder-only (**D**) underperforms A at matched capacity. Encoder+decoder bn64 (**C**) can look
@@ -361,3 +374,58 @@ python scripts/eval_whisper.py --sets l2_test ls_test --max_samples 2 \
 ```
 
 Use a new result directory for each experiment. Historical result directories are kept for provenance.
+
+## Full-parameter SFT on MPS, CUDA or CPU
+
+`scripts/train_full.py` updates all 241,734,912 Whisper-small parameters, including
+encoder and decoder. It uses FP32, non-reentrant gradient checkpointing and
+AdamW with `foreach=False` to limit temporary memory. The default microbatch is
+1 with 16 accumulation steps (effective batch 16); only transcript/EOS targets
+contribute to loss. No SpecAugment is applied. These choices preserve the data,
+effective batch and target masking used by the soft-prompt experiments.
+
+```bash
+.venv/bin/python -u scripts/train_full.py \
+  --out-dir runs/full_sft_lr1e-5_mps --device mps \
+  --lr 1e-5 --epochs 3 --batch-size 1 --grad-accum 16 \
+  --eval-batch-size 8 --warmup-steps 50 --save-every 25
+```
+
+Use `--device cuda` on an NVIDIA machine. All devices currently use FP32. The
+trainer shuffles the same 9,411 training utterances with seed 18781, validates on
+all 1,007 validation utterances after each epoch and selects the lowest validation
+WER. It then uses the existing `scripts/eval_whisper.py` on both complete test
+manifests, with the same 424-token limit and matched baseline as soft prompts.
+The baseline is reused after checking its saved protocol. No test result selects
+the checkpoint.
+
+```bash
+.venv/bin/python -u scripts/train_full.py \
+  --resume-run runs/full_sft_lr1e-5_mps --device mps
+```
+
+Resumption restores weights, Adam moments, scheduler, epoch/group position and
+RNG. Model/data content hashes must match. `--model` permits base-model relocation;
+copy the entire run directory, including ignored `checkpoints/`, when migrating.
+Atomic checksummed snapshots retain the previous intact save; the default saves
+every 25 optimizer updates and around validation. Up to 25 updates can be repeated
+after sudden power loss. Ctrl+C/SIGTERM requests saving after the current update.
+Full-model checkpoints require several GB each; weights and optimizer tensors
+stay local and are excluded from Git. `train_summary.json` is written after
+training; live progress is in `log.jsonl` and the process log. Reported MPS memory
+is sampled during training, not a guaranteed peak or total unified-memory use.
+
+Evaluate a selected full checkpoint separately with the unified evaluator:
+
+```bash
+.venv/bin/python scripts/eval_whisper.py --offline --device mps --dtype float32 \
+  --model models/whisper-small --full-checkpoint runs/full_sft_lr1e-5_mps/best \
+  --sets l2_test ls_test --batch-size 8 --max-new-tokens 424 \
+  --output-dir results/full_sft_lr1e-5_mps \
+  --baseline-summary results/baseline_whisper-small_mps_fp32_tokens424/summary.json
+```
+
+`--model` identifies the original tokenizer/base for provenance;
+`--full-checkpoint` supplies the trained encoder/decoder weights. Its hashes are
+recorded separately and verified against the training metadata. Full checkpoints,
+LoRA adapters and soft prompts are mutually exclusive evaluator options.
