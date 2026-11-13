@@ -3,8 +3,8 @@
     "model": "openai/whisper-small",
     "adapter": "runs/lora_enc_r32_lr5e-4_sa/best",
     "sets": [
-      "l2_val",
-      "ls_dev"
+      "l2_test",
+      "ls_test"
     ],
     "out_dir": "results/lora_enc_r32_lr5e-4_sa",
     "batch_size": 64,
@@ -56,6 +56,46 @@
       "long_form_utts": 9,
       "decode_sec": 84.4,
       "rtf": 0.00435
+    },
+    "l2_test": {
+      "wer": 14.644954026808463,
+      "words": 9027,
+      "sub": 1075,
+      "del": 92,
+      "ins": 155,
+      "ci95": [
+        13.577394269829785,
+        15.67202260713033
+      ],
+      "per_accent": {
+        "Arabic": 19.84,
+        "Hindi": 6.82,
+        "Korean": 7.8,
+        "Mandarin": 19.28,
+        "Spanish": 10.07,
+        "Vietnamese": 24.76
+      },
+      "utts": 1011,
+      "audio_hours": 1.024,
+      "long_form_utts": 0,
+      "decode_sec": 23.3,
+      "rtf": 0.00633
+    },
+    "ls_test": {
+      "wer": 4.348728006487261,
+      "words": 53027,
+      "sub": 1774,
+      "del": 275,
+      "ins": 257,
+      "ci95": [
+        4.103855543412032,
+        4.62706613179668
+      ],
+      "utts": 2620,
+      "audio_hours": 5.403,
+      "long_form_utts": 9,
+      "decode_sec": 83.4,
+      "rtf": 0.00429
     }
   }
 }

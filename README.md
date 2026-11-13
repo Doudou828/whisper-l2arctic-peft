@@ -74,10 +74,10 @@ so all methods share one CLI.
 python3 scripts/eval_whisper.py --sets l2_val l2_test ls_dev ls_test --out_dir results/baseline_unified
 
 # LoRA (encoder-only, SpecAugment)
-python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr5e-5_sa --lora_scope encoder --spec_augment \
-    --rank 32 --alpha 64 --lr 5e-5
-python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr5e-5_sa/best --sets l2_val ls_dev \
-    --batch_size 64 --out_dir results/lora_enc_r32_lr5e-5_sa_eval
+python3 scripts/train_lora.py --out_dir runs/lora_enc_r32_lr2e-5_sa --lora_scope encoder --spec_augment \
+    --rank 32 --alpha 64 --lr 2e-5 --patience 6
+python3 scripts/eval_whisper.py --adapter runs/lora_enc_r32_lr2e-5_sa/best --sets l2_val ls_dev \
+    --batch_size 64 --out_dir results/lora_enc_r32_lr2e-5_sa_eval
 ```
 
 ### Bottleneck adapter tuning (AdapterHub SeqBn)
@@ -263,37 +263,51 @@ reports. Checkpoint weights, `best/` and `last/` pointers, and `checkpoints/`
 snapshots remain local; restore the complete run directory separately before
 resuming or evaluating a prompt from a fresh clone.
 
-## Results so far (WER %, dev sets)
+## LoRA results (WER %, NVIDIA L4)
 
-| Run | Trainable | L2 val | LS dev |
-|---|---|---|---|
-| whisper-small baseline | – | 11.35 | 3.42 |
-| LoRA enc+dec, r32, lr 5e-4 | 5.09% | 11.35 (best = step 0, overfits) | 3.42 |
-| LoRA enc, r32, lr 5e-4, SA | 2.15% | 10.64 | 4.40 |
-| LoRA enc, r32, lr 2e-4, SA | 2.15% | 10.29 | 4.25 |
-| LoRA enc, r32, lr 1e-4, SA | 2.15% | 9.93 | 4.30 |
-| LoRA enc, r32, lr 5e-5, SA | 2.15% | 9.82 | 3.72 |
-| LoRA enc, r32, lr 2e-5, SA | 2.15% | **9.63** | 3.66 |
-| LoRA enc, r8, lr 2e-5, SA | 0.55% | 9.81 | **3.48** |
-| LoRA enc, r64, lr 2e-5, SA | 4.21% | 9.94 | 3.70 |
+Protocol: greedy, Whisper EnglishTextNormalizer, corpus WER, 95% bootstrap CI (1000 utterance
+resamples, seed 18781). Gain / forgetting are relative to the L4 baseline in
+`results/baseline_whisper-small/` (L2 val 11.35 · L2 test 15.33 · LS dev 3.42 · LS test 3.39).
+Model selection uses `l2_val` only (R5); test results of the other runs are reported for analysis.
 
-## Final LoRA test results (WER %, 95% bootstrap CI, NVIDIA L4)
+Common setup: rank r with α = 2r, LoRA dropout 0.05, targets `q_proj k_proj v_proj out_proj fc1 fc2`
+in every block of the selected stack(s), AdamW (wd 0.01), linear schedule with 100 warmup steps,
+batch 16, ≤ 3 epochs (1,764 steps), bf16 autocast, validation on full `l2_val` every 100 steps,
+early-stopping patience 4 (6 for lr 2e-5), seed 18781. SpecAugment (time/freq mask prob 0.05,
+length 10) for encoder-only runs.
 
-Model selection on `l2_val` only; each model evaluated once on the test sets. Gain and
-forgetting are relative to the L4 baseline in `results/baseline_whisper-small/`.
+| Exp | Run | Place | r | lr | Trainable | Best step | L2 val | LS dev | L2 test | LS test | Δls_test (forget) | Δl2_test (gain) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| R0 | `lora_r32_lr5e-4` | enc+dec | 32 | 5e-4 | 12.98M (5.09%) | 0 | 11.35 | 3.42 | 15.33 | 3.39 | +0.00 | 0.00 |
+| R1 | `lora_enc_r32_lr5e-4_sa` | encoder | 32 | 5e-4 | 5.31M (2.15%) | 200 | 10.64 | 4.40 | 14.64 | 4.35 | +0.96 | −0.69 |
+| R2 | `lora_enc_r32_lr2e-4_sa` | encoder | 32 | 2e-4 | 5.31M (2.15%) | 600 | 10.29 | 4.25 | 13.13 | 4.07 | +0.68 | −2.20 |
+| R3 | `lora_enc_r32_lr1e-4_sa` | encoder | 32 | 1e-4 | 5.31M (2.15%) | 1000 | 9.93 | 4.30 | 13.46 | 4.10 | +0.71 | −1.87 |
+| R4 | `lora_enc_r32_lr5e-5_sa` | encoder | 32 | 5e-5 | 5.31M (2.15%) | 500 | 9.82 | 3.72 | **12.76** | 3.51 | +0.12 | **−2.57** |
+| **R5** | `lora_enc_r32_lr2e-5_sa` (**selected**) | encoder | 32 | 2e-5 | 5.31M (2.15%) | 1100 | **9.63** | 3.66 | 12.81 | 3.52 | +0.13 | −2.52 |
+| R6 | `lora_enc_r8_lr2e-5_sa` | encoder | 8 | 2e-5 | 1.33M (0.55%) | 1400 | 9.81 | **3.48** | 13.03 | **3.37** | **−0.02** | −2.30 |
+| R7 | `lora_enc_r64_lr2e-5_sa` | encoder | 64 | 2e-5 | 10.62M (4.21%) | 700 | 9.94 | 3.70 | 13.08 | 3.52 | +0.13 | −2.25 |
 
-| Model | Trainable | L2 test | Δ (gain) | LS test | Δ (forgetting) |
-|---|---|---|---|---|---|
-| whisper-small baseline | – | 15.33 [14.24, 16.47] | – | 3.39 [3.14, 3.64] | – |
-| LoRA enc r32 lr 2e-5 SA (selected) | 2.15% | **12.81** [11.77, 13.84] | −2.52 | 3.52 [3.30, 3.78] | +0.13 |
-| LoRA enc r8 lr 2e-5 SA | 0.55% | 13.03 [11.95, 14.09] | −2.30 | **3.37** [3.16, 3.60] | −0.02 |
+Test-set 95% CIs: baseline L2 [14.24, 16.47] / LS [3.14, 3.64]; R5 L2 [11.77, 13.84] / LS [3.30, 3.78];
+R6 L2 [11.95, 14.09] / LS [3.16, 3.60]. Per-run CIs and per-accent WER are in `results/<run>/summary.json`.
 
-Per-accent L2 test WER (baseline → LoRA r32): Arabic 22.83 → 18.64, Hindi 6.82 → 5.78,
+Per-accent L2 test WER (baseline → R5): Arabic 22.83 → 18.64, Hindi 6.82 → 5.78,
 Korean 6.82 → 6.56, Mandarin 18.50 → 15.24, Spanish 9.03 → 9.29, Vietnamese 28.98 → 22.09.
 
-LoRA results above were produced with the earlier (pre-unification) `eval_whisper.py`
-on Colab; they use the same protocol (greedy, EnglishTextNormalizer, corpus WER) and
-the legacy `summary.json` / `*.hyp.jsonl` schema described in `EVALUATION_README.md`.
+Takeaways: encoder+decoder LoRA (R0) memorizes the 792 training sentences and never beats the
+unadapted model, so all other runs are encoder-only. A low learning rate (≤ 5e-5) is the key
+factor: forgetting drops from +0.7–1.0 to about +0.1 points while the L2 gain stays the largest.
+Rank 32 is sufficient (r64 is not better); r8 keeps most of the gain with no forgetting.
+
+LoRA numbers were produced on Colab with the pre-unification evaluator, kept as
+`scripts/eval_whisper_legacy.py` (same protocol; legacy `summary.json` / `*.hyp.jsonl` schema
+described in `EVALUATION_README.md`). Reproduce a test evaluation with:
+
+```bash
+python3 scripts/eval_whisper_legacy.py --adapter runs/lora_enc_r32_lr2e-5_sa/best \
+    --sets l2_val l2_test ls_dev ls_test --batch_size 64 --out_dir results/lora_enc_r32_lr2e-5_sa_repro
+```
+
+LoRA adapter weights (`adapter_model.safetensors`) stay on Google Drive and are not tracked.
 
 ## Bottleneck adapter results (WER %, NVIDIA A100)
 
