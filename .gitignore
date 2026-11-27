@@ -74,3 +74,10 @@ _remote/
 remote_diff_report.txt
 *.tar.gz
 runs/**/pytorch_model_head.bin
+
+# Joint pilot environments, generated caches and report output
+/.pilot-venv/
+/.adapter-venv/
+/.pilot-cache/*
+!/.pilot-cache/prepare_l2_mirror.py
+/Whisper_Proposal_Results/

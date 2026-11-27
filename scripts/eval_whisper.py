@@ -21,6 +21,8 @@ DATASETS = {
     "l2_val_dual": ("target", "manifest_val_dual.jsonl"),
     "libri_test_clean": ("source", "manifest_librispeech_test_clean.jsonl"),
     "libri_dev_clean": ("source", "manifest_librispeech_dev_clean.jsonl"),
+    "libri_dev_other": ("source", "manifest_librispeech_dev_other.jsonl"),
+    "libri_test_other": ("source", "manifest_librispeech_test_other.jsonl"),
 }
 COUNT_KEYS = ("hits", "substitutions", "deletions", "insertions")
 DATASET_ALIASES = {
@@ -35,6 +37,47 @@ def sha256(path):
         for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def matches_training_base(saved_hashes, current_hashes, model_path):
+    if saved_hashes == current_hashes:
+        return True
+    # Historical prompt/SFT trainers fingerprinted top-level JSON, safetensors
+    # and BPE merges. Reproduce that full schema only for a safetensors base.
+    if not any(name.endswith(".safetensors") for name in current_hashes):
+        return False
+    old_files = {*model_path.glob("*.json"), *model_path.glob("*.safetensors"), *model_path.glob("merges.txt")}
+    if not isinstance(saved_hashes, dict) or set(saved_hashes) != {p.name for p in old_files}:
+        return False
+    return all(saved_hashes[p.name] == (current_hashes.get(p.name) or sha256(p)) for p in old_files)
+
+
+def adapter_metadata(path, attention_scales=None):
+    from scripts.adapter_model import is_adapterhub_checkpoint
+
+    config_path = path / "adapter_config.json"
+    if not config_path.is_file():
+        raise SystemExit(f"Missing adapter configuration: {config_path}")
+    adapterhub = is_adapterhub_checkpoint(path)
+    config = json.loads(config_path.read_text())
+    if config.get("peft_type") in {"PREFIX_TUNING", "PROMPT_TUNING", "P_TUNING", "MULTITASK_PROMPT_TUNING"}:
+        raise SystemExit("Prompt/prefix checkpoints need dedicated generation support")
+    if attention_scales is not None and (adapterhub or config.get("peft_type") != "LORA"):
+        raise SystemExit("--attention-scales requires a joint attention-only PEFT LoRA checkpoint")
+    files = sorted(p for p in path.iterdir() if p.is_file() and p.suffix in {".json", ".safetensors", ".bin"})
+    weight_files = [p for p in files if p.suffix in {".bin", ".safetensors"}]
+    if adapterhub:
+        weight_files = [p for p in weight_files if p.name in
+                        {"pytorch_adapter.bin", "pytorch_adapter.safetensors", "adapter.safetensors"}]
+    if not weight_files:
+        raise SystemExit(f"Adapter weights are missing: {path}. Restore the complete checkpoint.")
+    protocol = {"adapter_path": str(path), "adapter_sha256": {p.name: sha256(p) for p in files}}
+    if adapterhub:
+        protocol["adapter_backend"] = "adapterhub"
+    if attention_scales is not None:
+        from scripts.attention_gates import GROUPS
+        protocol.update(attention_scales=attention_scales, attention_scale_order=list(GROUPS))
+    return protocol
 
 
 def write_json(path, value):
@@ -266,7 +309,12 @@ def compare_baseline(summary, baseline_path):
     baseline = json.loads(Path(baseline_path).read_text())
     if "protocol" not in baseline or "datasets" not in baseline:
         raise ValueError("Legacy summary schema: use a baseline evaluated with this unified evaluator for automatic comparisons")
-    for field in ("normalizer", "num_beams", "max_new_tokens", "max_samples", "decode_policy"):
+    fields = ["normalizer", "num_beams", "max_new_tokens", "max_samples", "decode_policy"]
+    if "attention_scales" in summary["protocol"]:
+        if any(key in baseline["protocol"] for key in ("adapter_path", "soft_prompt_path", "full_checkpoint_path")):
+            raise ValueError("The gate sweep needs an unadapted baseline evaluated on the same manifests")
+        fields.extend(("model_sha256", "device", "dtype", "batch_size"))
+    for field in fields:
         if summary["protocol"][field] != baseline["protocol"][field]:
             raise ValueError(f"Baseline protocol mismatch: {field}")
     comparisons = {}
@@ -351,7 +399,11 @@ def parse_args():
     parser.add_argument("--model", default=str(local_model) if local_model.is_dir() else "openai/whisper-small",
                         help="Local complete Whisper checkpoint or Hugging Face model ID")
     adaptation = parser.add_mutually_exclusive_group()
-    adaptation.add_argument("--adapter", type=Path, help="Local mergeable PEFT adapter")
+    adaptation.add_argument("--adapter", type=Path, help="Local PEFT or AdapterHub bottleneck checkpoint")
+    parser.add_argument("--attention-scales", nargs=3, type=float, metavar=("ENC_SELF", "DEC_SELF", "DEC_CROSS"),
+                        help="Scale a joint attention-only LoRA checkpoint before merging")
+    parser.add_argument("--verify-attention-gates", action="store_true",
+                        help="Check logits on up to three fixed L2 validation recordings before merging")
     adaptation.add_argument("--soft-prompt", type=Path, help="Local shallow decoder-input soft prompt checkpoint")
     adaptation.add_argument("--full-checkpoint", type=Path, help="Full SFT checkpoint; --model remains the original base for tokenizer/provenance")
     parser.add_argument("--offline", action="store_true", help="Do not download a Hugging Face model; use local files/cache only")
@@ -377,6 +429,10 @@ def parse_args():
         parser.error("Whisper-small has 448 decoder positions; use max_new_tokens <= 444")
     if len(args.datasets) != len(set(args.datasets)):
         parser.error("Duplicate dataset names")
+    if args.attention_scales is not None and (not args.adapter or not all(map(math.isfinite, args.attention_scales))):
+        parser.error("--attention-scales requires --adapter and three finite scales")
+    if args.verify_attention_gates and (args.attention_scales is None or "l2_val_dual" not in args.datasets):
+        parser.error("--verify-attention-gates requires --attention-scales and --datasets including l2_val_dual")
     return args
 
 
@@ -409,42 +465,18 @@ def main():
     torch.manual_seed(18781)
     torch.set_num_threads(min(4, torch.get_num_threads()))
 
-    model_source = str(args.model)
-    candidate = Path(model_source).expanduser()
-    if candidate.is_dir():
-        args.model = candidate.resolve()
-    elif candidate.is_absolute() or model_source.startswith((".", "~")):
-        raise SystemExit(f"Local model directory does not exist: {candidate}")
-    else:
-        from huggingface_hub import snapshot_download
-        args.model = Path(snapshot_download(
-            model_source, local_files_only=args.offline,
-            allow_patterns=["*.json", "*.safetensors", "merges.txt"],
-        )).resolve()
+    from scripts.model_snapshot import model_files, resolve_model
+    args.model = resolve_model(str(args.model), offline=args.offline)
     manifests = {name: ROOT / "data" / DATASETS[name][1] for name in args.datasets}
     rows = {name: load_manifest(path, limit=args.max_samples) for name, path in manifests.items()}
-    model_files = sorted({*args.model.glob("*.json"), *args.model.glob("*.safetensors"), *args.model.glob("merges.txt")})
-    if not any(path.suffix == ".safetensors" for path in model_files):
-        raise SystemExit("Expected local safetensors weights; use the downloaded models/whisper-small directory")
-    base_hashes = {p.name: sha256(p) for p in model_files}
+    base_files = model_files(args.model)
+    base_uses_safetensors = any(path.suffix == ".safetensors" for path in base_files)
+    base_hashes = {p.relative_to(args.model).as_posix(): sha256(p) for p in base_files}
     adapter_protocol = {}
     if args.adapter:
         args.adapter = args.adapter.resolve()
-        adapter_config_path = args.adapter / "adapter_config.json"
-        if not adapter_config_path.is_file():
-            raise SystemExit(f"Missing adapter configuration: {adapter_config_path}")
-        adapter_config = json.loads(adapter_config_path.read_text())
-        if adapter_config.get("peft_type") in {
-            "PREFIX_TUNING", "PROMPT_TUNING", "P_TUNING", "MULTITASK_PROMPT_TUNING",
-        }:
-            raise SystemExit("Prompt/prefix checkpoints need dedicated generation support; they cannot be merged into Whisper weights")
-        adapter_files = sorted({*args.adapter.glob("*.json"), *args.adapter.glob("*.safetensors"), *args.adapter.glob("*.bin")})
-        if not any(p.suffix in {".safetensors", ".bin"} for p in adapter_files):
-            raise SystemExit(f"Adapter weights are missing: {args.adapter}. The repository stores adapter configurations only; restore weights before evaluation.")
-        adapter_protocol = {
-            "adapter_path": str(args.adapter),
-            "adapter_sha256": {p.name: sha256(p) for p in adapter_files},
-        }
+        adapter_protocol = adapter_metadata(args.adapter, args.attention_scales)
+    adapterhub = adapter_protocol.get("adapter_backend") == "adapterhub"
     if args.soft_prompt:
         args.soft_prompt = args.soft_prompt.resolve()
         from scripts.training_checkpoint import resolve_checkpoint
@@ -452,7 +484,7 @@ def main():
         prompt_config_path = args.soft_prompt / "soft_prompt_config.json"
         prompt_weights_path = args.soft_prompt / "soft_prompt.safetensors"
         prompt_config = json.loads(prompt_config_path.read_text())
-        if prompt_config.get("base_model_sha256") != base_hashes:
+        if not matches_training_base(prompt_config.get("base_model_sha256"), base_hashes, args.model):
             raise SystemExit("Soft prompt was trained with different base-model files")
         if args.max_new_tokens + prompt_config["num_virtual_tokens"] + 4 > 448:
             raise SystemExit("Soft prompt plus generation exceeds the decoder context; reduce --max-new-tokens for both baseline and adapted evaluation")
@@ -465,7 +497,7 @@ def main():
         from scripts.training_checkpoint import resolve_checkpoint
         args.full_checkpoint = resolve_checkpoint(args.full_checkpoint.resolve(), training=False)
         full_config = json.loads((args.full_checkpoint / "full_tuning_config.json").read_text())
-        if full_config.get("base_model_sha256") != base_hashes:
+        if not matches_training_base(full_config.get("base_model_sha256"), base_hashes, args.model):
             raise SystemExit("Full SFT checkpoint was trained with different base-model files")
         adapter_protocol = {
             "full_checkpoint_path": str(args.full_checkpoint),
@@ -511,7 +543,8 @@ def main():
             "torch": torch.__version__, "transformers": transformers.__version__,
             "jiwer": version("jiwer"), "scipy": scipy.__version__,
             "soundfile": soundfile.__version__, "numpy": numpy.__version__,
-            "peft": version("peft") if args.adapter else None,
+            "peft": version("peft") if args.adapter and not adapterhub else None,
+            "adapters": version("adapters") if adapterhub else None,
         },
         "datasets": {}, "baseline_summary": str(args.baseline_summary.resolve()) if args.baseline_summary else None,
     }
@@ -522,21 +555,50 @@ def main():
         compare_baseline(probe, args.baseline_summary)
     print(f"Loading {args.model} on {args.device}, {args.dtype}; batch={args.batch_size}", flush=True)
     started = time.perf_counter()
-    processor = WhisperProcessor.from_pretrained(str(args.model), local_files_only=True)
-    model = WhisperForConditionalGeneration.from_pretrained(
-        str(args.full_checkpoint or args.model), local_files_only=True, use_safetensors=True,
-        dtype=dtype, attn_implementation="sdpa",
-    ).to(args.device).eval()
+    if adapterhub:
+        from scripts.adapter_model import load_whisper_with_adapter
+        processor, model, name = load_whisper_with_adapter(str(args.model), args.adapter, dtype=dtype)
+        summary["active_adapter"] = name
+    else:
+        processor = WhisperProcessor.from_pretrained(str(args.model), local_files_only=True)
+        model = WhisperForConditionalGeneration.from_pretrained(
+            str(args.full_checkpoint or args.model), local_files_only=True,
+            use_safetensors=True if args.full_checkpoint else base_uses_safetensors,
+            dtype=dtype, attn_implementation="sdpa",
+        )
+    model = model.to(args.device).eval()
     model.generation_config.forced_decoder_ids = None
     model.config.forced_decoder_ids = None
-    if args.adapter:
+    if args.adapter and not adapterhub:
         try:
             from scripts.asr_common import patch_peft_torchao
             patch_peft_torchao()
             from peft import PeftModel
         except ImportError as error:
             raise SystemExit(f"PEFT adapter loading requires a compatible peft installation: {error}")
-        model = PeftModel.from_pretrained(model, str(args.adapter))
+        model = PeftModel.from_pretrained(model, str(args.adapter)).eval()
+        if args.attention_scales is not None:
+            from scripts.attention_gates import AttentionGates, check_logit_activity
+            gates = AttentionGates(model)
+            summary["attention_gate_audit"] = gates.audit()
+            if args.verify_attention_gates:
+                samples = rows["l2_val_dual"][:3]
+                audio = [load_audio(ROOT / row["audio"])[0] for row in samples]
+                features = processor.feature_extractor(audio, sampling_rate=16000, return_tensors="pt",
+                                                       return_attention_mask=True)
+                prefix_ids = processor.get_decoder_prompt_ids(language="en", task="transcribe", no_timestamps=True)
+                prefix = [model.config.decoder_start_token_id] + [token for _, token in prefix_ids]
+                decoder_ids = torch.tensor([prefix] * len(samples), device=args.device)
+                inputs = features.input_features.to(device=args.device, dtype=dtype)
+                mask = features.attention_mask.to(args.device)
+                with torch.inference_mode():
+                    def logits():
+                        return model(input_features=inputs, attention_mask=mask, decoder_input_ids=decoder_ids,
+                                     use_cache=False).logits
+                    checks = check_logit_activity(model, gates, logits)
+                checks["sample_ids"] = [row["id"] for row in samples]
+                summary["attention_gate_verification"] = checks
+            gates.apply(args.attention_scales)
         if not hasattr(model, "merge_and_unload"):
             raise SystemExit("This PEFT adapter cannot be merged; dedicated loading/generation support is required")
         model = model.merge_and_unload().eval()

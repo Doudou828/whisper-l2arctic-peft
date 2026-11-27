@@ -6,6 +6,8 @@ and measure the WER gain on the target domain against the WER degradation (forge
 on LibriSpeech. Later stages study forgetting mitigations (replay, weight averaging,
 EWC, distillation, ...), data-amount scaling and sequential adaptation.
 
+The [Whisper-small experiment guide](PILOT.md) covers the calibrated LoRA pilot, fixed-seed confirmation, encoder controls, paired replay, and the data-amount and sequential studies.
+
 ## Repository layout
 
 | Path | Contents |

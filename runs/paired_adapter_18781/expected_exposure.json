@@ -1,0 +1,16 @@
+{
+  "target": {
+    "presentations": 28224,
+    "unique_recordings": 9411,
+    "unique_audio_hours": 9.352623055555556,
+    "cumulative_audio_hours": 28.050913888888886,
+    "order_sha256": "b3233622784f3f9f5ef67102ec98b08b5ba6dd8d60274ade2945be97b8704c7a"
+  },
+  "replay_A1": {
+    "presentations": 7056,
+    "unique_recordings": 1000,
+    "unique_audio_hours": 3.6298347222222223,
+    "cumulative_audio_hours": 25.607662500000004,
+    "order_sha256": "37caa7707deb3af66eea2b731df549adeef16a62c31f5565991d795ac37115bf"
+  }
+}

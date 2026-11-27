@@ -18,6 +18,7 @@ Final test-set numbers:
         --out_dir results/adapter_bn64_lr1e-4
 """
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -40,7 +41,7 @@ from adapter_model import (  # noqa: E402
     save_adapter_checkpoint,
 )
 from asr_common import (SAMPLE_RATE, corpus_wer, load_audio, make_normalizer,  # noqa: E402
-                        read_manifest, utterance_stats)
+                        read_manifest, resolve_manifest, utterance_stats)
 
 # Prefer env var; do not hardcode secrets in git.
 SWANLAB_API_KEY = ""
@@ -110,6 +111,20 @@ def subsample_by_speaker(items, fraction, seed):
     return out
 
 
+def replay_batches(items, batch_size, seed):
+    """Shuffle the buffer independently each pass, preserving full batches across passes."""
+    order = list(range(len(items)))
+    rng = random.Random(seed)
+    batch = []
+    while True:
+        rng.shuffle(order)
+        for index in order:
+            batch.append(index)
+            if len(batch) == batch_size:
+                yield batch
+                batch = []
+
+
 def eval_subset(name, n, seed):
     items = [x for x in read_manifest(name) if x["duration"] <= 30.0]
     if n and n < len(items):
@@ -171,6 +186,11 @@ def main():
     # data
     ap.add_argument("--train_set", default="l2_train")
     ap.add_argument("--train_fraction", type=float, default=1.0)
+    ap.add_argument("--replay_set", help="Optional source training manifest or ls_replay")
+    ap.add_argument("--replay_batch_size", type=int, default=4,
+                    help="Source recordings per optimizer update when replay is enabled")
+    ap.add_argument("--replay_weight", type=float, default=0.2,
+                    help="Fraction of the objective assigned to the source batch mean loss")
     ap.add_argument("--val_set", default="l2_val")
     ap.add_argument("--val_max_samples", type=int, default=None)
     ap.add_argument("--src_dev_set", default="ls_dev")
@@ -186,10 +206,10 @@ def main():
     ap.add_argument("--warmup_steps", type=int, default=None, help="Overrides --warmup_ratio if set")
     ap.add_argument("--max_grad_norm", type=float, default=1.0)
     ap.add_argument("--eval_every", type=int, default=200)
-    ap.add_argument("--patience", type=int, default=4, help="Evals without l2_val improvement before stopping")
+    ap.add_argument("--patience", type=int, default=4, help="Evals without improvement; use 0 for a fixed step budget")
     ap.add_argument("--eval_batch_size", type=int, default=8,
                     help="Keep small on T4 (16GB); generate() is much hungrier than train forward")
-    ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--num_workers", type=int, default=0 if sys.platform == "win32" else 2)
     ap.add_argument("--seed", type=int, default=18781)
     ap.add_argument("--skip_trainable_check", action="store_true")
     # SwanLab
@@ -204,6 +224,10 @@ def main():
     ap.add_argument("--drive_sync_every_eval", action="store_true",
                     help="Sync to Drive after every eval (default: only at end + new best)")
     args = ap.parse_args()
+    if args.replay_set and (args.replay_batch_size < 1 or not 0 < args.replay_weight < 1):
+        ap.error("Replay requires --replay_batch_size >= 1 and 0 < --replay_weight < 1")
+    if args.patience < 0:
+        ap.error("--patience must be nonnegative")
 
     from transformers import get_linear_schedule_with_warmup
 
@@ -283,13 +307,38 @@ def main():
     train_items = subsample_by_speaker(read_manifest(args.train_set), args.train_fraction, args.seed)
     val_items = eval_subset(args.val_set, args.val_max_samples, args.seed)
     src_items = eval_subset(args.src_dev_set, args.src_dev_samples, args.seed) if args.src_dev_samples else []
+    replay_items = read_manifest(args.replay_set) if args.replay_set else []
+    replay_weight = args.replay_weight if args.replay_set else 0.0
+    collate = make_train_collate(processor, sot_id)
+    replay_seen = set()
+    replay_seconds = 0.0
+    replay_count = 0
+    replay_long_ids = []
+    replay_manifest_count = len(replay_items)
+    if args.replay_set:
+        replay_ids = {r["id"] for r in replay_items}
+        if not replay_items or len(replay_ids) != len(replay_items):
+            raise ValueError("Replay manifest must contain distinct recording IDs")
+        for split in (args.train_set, args.val_set, args.src_dev_set, "ls_test"):
+            if replay_ids.intersection(r["id"] for r in read_manifest(split)):
+                raise ValueError(f"Replay recording IDs overlap with {split}")
+        # A full transcript for truncated audio gives the wrong training target.
+        replay_long_ids = [r["id"] for r in replay_items if r["duration"] > 30.0]
+        replay_items = [r for r in replay_items if r["duration"] <= 30.0]
+        if not replay_items:
+            raise ValueError("Replay manifest has no recordings within the 30-second training window")
+        print(f"Replay: {len(replay_items)} eligible of {replay_manifest_count} manifest recordings")
+        replay_data = TrainSet(replay_items)
+        replay_order = replay_batches(replay_items, args.replay_batch_size, args.seed + 1)
     print(f"train: {len(train_items)} utts ({sum(x['duration'] for x in train_items) / 3600:.2f} h) | "
           f"val: {len(val_items)} | src-dev monitor: {len(src_items)}")
 
     g = torch.Generator().manual_seed(args.seed)
     loader = DataLoader(TrainSet(train_items), batch_size=args.batch_size, shuffle=True, drop_last=True,
                         num_workers=args.num_workers, generator=g, persistent_workers=args.num_workers > 0,
-                        collate_fn=make_train_collate(processor, sot_id))
+                        collate_fn=collate)
+    if not len(loader):
+        raise ValueError("Target training manifest cannot supply a full microbatch")
     steps_per_epoch = max(1, len(loader) // args.grad_accum)
     total_steps = args.max_steps or math.ceil(args.epochs * steps_per_epoch)
     warmup_steps = (args.warmup_steps if args.warmup_steps is not None
@@ -362,7 +411,8 @@ def main():
 
     # ---- train
     step, micro, t_train, train_time = 0, 0, time.time(), 0.0
-    running, n_running = 0.0, 0
+    target_loss_sum, source_loss_sum = 0.0, 0.0
+    target_window, source_window, window_micro, window_steps = 0.0, 0.0, 0, 0
     done = False
     optim.zero_grad(set_to_none=True)
     while not done:
@@ -371,24 +421,46 @@ def main():
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 loss = model(input_features=feats.to("cuda", non_blocking=True),
                              labels=labels.to("cuda", non_blocking=True)).loss
-            (loss / args.grad_accum).backward()
-            running += float(loss.detach().item())
-            n_running += 1
+            (loss * ((1 - replay_weight) / args.grad_accum)).backward()
+            target_value = loss.detach().item()
+            target_window += target_value
+            target_loss_sum += target_value
+            window_micro += 1
             micro += 1
             del loss
             if micro % args.grad_accum:
                 continue
+            if args.replay_set:
+                indices = next(replay_order)
+                src_feats, src_labels = collate([replay_data[i] for i in indices])
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    source_loss = model(input_features=src_feats.to("cuda"), labels=src_labels.to("cuda")).loss
+                (source_loss * replay_weight).backward()
+                source_value = source_loss.detach().item()
+                source_window += source_value
+                source_loss_sum += source_value
+                replay_seen.update(indices)
+                replay_count += len(indices)
+                replay_seconds += sum(replay_items[i]["duration"] for i in indices)
+                del src_feats, src_labels, source_loss
             torch.nn.utils.clip_grad_norm_(params, args.max_grad_norm)
             optim.step()
             sched.step()
             optim.zero_grad(set_to_none=True)
             step += 1
+            window_steps += 1
 
             if step % 25 == 0:
-                rec = {"step": step, "loss": round(running / n_running, 4), "lr": sched.get_last_lr()[0]}
+                target_mean = target_window / window_micro
+                source_mean = source_window / window_steps
+                joint_mean = (1 - replay_weight) * target_mean + replay_weight * source_mean
+                rec = {"step": step, "loss": round(joint_mean, 4),
+                       "lr": sched.get_last_lr()[0], "target_loss": round(target_mean, 4)}
+                if args.replay_set:
+                    rec.update(source_loss=round(source_mean, 4), replay_presentations=replay_count)
                 log(rec)
                 print(f"step {step}/{total_steps} loss {rec['loss']:.4f} lr {rec['lr']:.2e}", flush=True)
-                running, n_running = 0.0, 0
+                target_window, source_window, window_micro, window_steps = 0.0, 0.0, 0, 0
 
             if step % args.eval_every == 0 or step == total_steps:
                 train_time += time.time() - t_train
@@ -402,7 +474,7 @@ def main():
                     sync_drive(f"new best step {step}")
                 else:
                     bad_evals += 1
-                    if bad_evals >= args.patience:
+                    if args.patience and bad_evals >= args.patience:
                         print(f"Early stopping: no l2_val improvement for {bad_evals} evals")
                         done = True
                 _cuda_cleanup()
@@ -427,6 +499,20 @@ def main():
         "total_params": n_total,
         "trainable_pct": model_info["trainable_pct"],
         "steps_run": step,
+        "target_presentations": micro * args.batch_size,
+        "mean_target_microbatch_loss": target_loss_sum / micro,
+        "mean_source_batch_loss": source_loss_sum / step if args.replay_set else None,
+        "replay_set": args.replay_set,
+        "replay_weight": replay_weight,
+        "replay_manifest_sha256": hashlib.sha256(resolve_manifest(args.replay_set).read_bytes()).hexdigest() if args.replay_set else None,
+        "replay_manifest_recordings": replay_manifest_count,
+        "replay_excluded_overlong_ids": replay_long_ids,
+        "replay_buffer_recordings": len(replay_items),
+        "replay_buffer_hours": sum(r["duration"] for r in replay_items) / 3600,
+        "replay_presentations": replay_count,
+        "replay_unique_recordings": len(replay_seen),
+        "replay_unique_hours": sum(replay_items[i]["duration"] for i in replay_seen) / 3600,
+        "replay_cumulative_hours": replay_seconds / 3600,
         "best_step": best_step,
         "best_val_wer": best_wer,
         "step0_val_wer": step0_wer,

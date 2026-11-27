@@ -59,6 +59,7 @@ def parse_args():
     p.add_argument('--seed', type=int, default=18781)
     p.add_argument('--save-every', type=int, default=25)
     p.add_argument('--max-new-tokens', type=int, default=424, help='Same limit as the soft-prompt matched baseline')
+    p.add_argument('--train-manifest', type=Path, default=ROOT/'data/manifest_train_dual.jsonl')
     p.add_argument('--max-train-samples', type=int, help='Smoke test only')
     p.add_argument('--max-val-samples', type=int, help='Smoke test only')
     p.add_argument('--resume-run', type=Path)
@@ -70,6 +71,7 @@ def parse_args():
             p.error('--resume-run restores hyperparameters; only model/device/save-every/skip-final-evaluation may be overridden')
         a.out_dir = a.resume_run.resolve()
         saved = json.loads((a.out_dir/'config.json').read_text())
+        a.train_manifest = Path(saved.get('train_manifest', a.train_manifest))
         for key in ['model', 'device', 'epochs', 'batch_size', 'grad_accum', 'eval_batch_size',
                     'lr', 'warmup_steps', 'seed', 'save_every', 'max_new_tokens', 'max_train_samples', 'max_val_samples']:
             if '--'+key.replace('_', '-') not in supplied:
@@ -111,7 +113,7 @@ def main():
     if (out/'config.json').exists() and not a.resume_run:
         raise SystemExit('Existing run; use --resume-run or a new output directory')
     resumed = resolve_checkpoint(out/'last') if a.resume_run else None
-    train_path = ROOT/'data/manifest_train_dual.jsonl'
+    train_path = a.train_manifest.resolve()
     val_path = ROOT/'data/manifest_val_dual.jsonl'
     train = load_manifest(train_path, limit=a.max_train_samples)
     validation = load_manifest(val_path, limit=a.max_val_samples)
@@ -210,6 +212,8 @@ def main():
             epoch = state['epoch']
             order = torch.randperm(len(train), generator=torch.Generator().manual_seed(a.seed+epoch)).tolist()
             model.train()
+            if a.device == 'cuda':
+                torch.cuda.reset_peak_memory_stats()
             for group in range(state['next_group'], groups_per_epoch):
                 synchronize(torch, a.device)
                 started = time.perf_counter()
@@ -262,6 +266,8 @@ def main():
                 if stop_requested:
                     print(f'Saved step {state["global_step"]}; resume with --resume-run {out}', flush=True)
                     return
+            if a.device == 'cuda':
+                state['peak_train_cuda_bytes'] = max(state.get('peak_train_cuda_bytes', 0), torch.cuda.max_memory_allocated())
             epoch_snapshot = checkpoint(out/'last')
             val_out = out/f'validation_epoch_{epoch+1}'
             protocol = {'model_sha256': sha256(epoch_snapshot/'model.safetensors'),
