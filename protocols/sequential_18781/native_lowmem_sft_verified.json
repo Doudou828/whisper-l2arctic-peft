@@ -1,0 +1,60 @@
+{
+  "method": "sft",
+  "free_at_start_mib": 6366,
+  "cap_mib": 3000,
+  "validations": [
+    {
+      "epoch": 0,
+      "rows": 32,
+      "raw_transcript_or_limit_flag_differences": [],
+      "seconds": 9.97556789999362,
+      "peak_reserved_mib": 1570.0
+    },
+    {
+      "epoch": 1,
+      "rows": 32,
+      "raw_transcript_or_limit_flag_differences": [],
+      "seconds": 5.160783900006209,
+      "peak_reserved_mib": 1570.0
+    }
+  ],
+  "status": "pass",
+  "exact_optimizer_check": {
+    "trainable_values": 2018317,
+    "updates": 4,
+    "microbatch_backward_per_update": 16,
+    "bitwise_equal": [
+      "all accumulated gradients",
+      "global clipped norm",
+      "parameters",
+      "first moment",
+      "second moment"
+    ]
+  },
+  "updates": [
+    {
+      "effective_batch": 16,
+      "microbatch": 1,
+      "seconds": 9.42717730003642,
+      "gradient_norm": 6.866286277770996,
+      "free_mib": 3790,
+      "peak_reserved_mib": 2016.0
+    },
+    {
+      "effective_batch": 16,
+      "microbatch": 1,
+      "seconds": 8.372565100027714,
+      "gradient_norm": 7.822200775146484,
+      "free_mib": 3780,
+      "peak_reserved_mib": 2016.0
+    },
+    {
+      "effective_batch": 16,
+      "microbatch": 1,
+      "seconds": 8.288962899998296,
+      "gradient_norm": 8.899053573608398,
+      "free_mib": 3774,
+      "peak_reserved_mib": 2016.0
+    }
+  ]
+}

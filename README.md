@@ -8,6 +8,8 @@ EWC, distillation, ...), data-amount scaling and sequential adaptation.
 
 The [Whisper-small experiment guide](PILOT.md) covers the calibrated LoRA pilot, fixed-seed confirmation, encoder controls, paired replay, and the data-amount and sequential studies.
 
+The four-method comparison uses one decoding environment to rank pooled and sequential full fine-tuning, LoRA, encoder adapters and soft prompts. [Training, source provenance and evaluation](SEQUENTIAL_RANKING.md)
+
 ## Repository layout
 
 | Path | Contents |

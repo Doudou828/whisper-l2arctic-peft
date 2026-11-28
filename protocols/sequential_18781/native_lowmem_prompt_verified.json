@@ -1,0 +1,48 @@
+{
+  "method": "prompt",
+  "free_at_start_mib": 3774,
+  "cap_mib": 2774,
+  "validations": [
+    {
+      "epoch": 0,
+      "rows": 32,
+      "raw_transcript_or_limit_flag_differences": [],
+      "seconds": 8.1631003000075,
+      "peak_reserved_mib": 1570.0
+    },
+    {
+      "epoch": 3,
+      "rows": 32,
+      "raw_transcript_or_limit_flag_differences": [],
+      "seconds": 5.207879299996421,
+      "peak_reserved_mib": 1570.0
+    }
+  ],
+  "status": "pass",
+  "updates": [
+    {
+      "effective_batch": 16,
+      "microbatch": 4,
+      "seconds": 1.0815974000142887,
+      "gradient_norm": 0.5258932709693909,
+      "free_mib": 4042,
+      "peak_reserved_mib": 1766.0
+    },
+    {
+      "effective_batch": 16,
+      "microbatch": 4,
+      "seconds": 0.9289891999796964,
+      "gradient_norm": 0.8361160755157471,
+      "free_mib": 4042,
+      "peak_reserved_mib": 1766.0
+    },
+    {
+      "effective_batch": 16,
+      "microbatch": 4,
+      "seconds": 1.152467300009448,
+      "gradient_norm": 1.1812273263931274,
+      "free_mib": 4042,
+      "peak_reserved_mib": 1766.0
+    }
+  ]
+}

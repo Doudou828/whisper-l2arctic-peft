@@ -1,0 +1,75 @@
+{
+  "attempt": "runs/sequential_sft_prompt_18781/sft/stage3/attempts/003",
+  "platform": "WSL Ubuntu-Recovered",
+  "mode": "offload",
+  "incoming_sha256": "357f27d145f3bfd73dc896ba04b8f6425e83de8406af4c387840313ad33d9bdf",
+  "order_sha256": [
+    "53743e3987227f49bb35031c158363a98aad93502c269ca12d3b6c077feec617",
+    "583cf8f2d6bcc50bbf9cd42bc8858c86e0f844426f5c4a70ed643ad2e6add5b5",
+    "eb99938efbf9d8dcf93b91fba59fa35fbc2e48b2fbdee8714cf59c4f76657347"
+  ],
+  "training_seed": 18783,
+  "initial_free_mib": 3155,
+  "post_init_free_mib": 3155,
+  "allocator_cap_mib": 2315,
+  "updates": [
+    {
+      "step": 1,
+      "seconds": 18.22533188702073,
+      "examples": 16,
+      "actual_16_id_sha256": "53743e3987227f49bb35031c158363a98aad93502c269ca12d3b6c077feec617",
+      "ids_match": true,
+      "loss": 0.19348240360671107,
+      "windows_loss": 0.19348240360671107,
+      "loss_parity": true,
+      "gradient_norm": 11.326482772827148,
+      "windows_gradient_norm": 11.326482772827148,
+      "norm_parity": true,
+      "peak_allocated_mib": 1744.91650390625,
+      "peak_reserved_mib": 2016.0,
+      "free_mib": 1516
+    },
+    {
+      "step": 2,
+      "seconds": 56.608138046984095,
+      "examples": 16,
+      "actual_16_id_sha256": "583cf8f2d6bcc50bbf9cd42bc8858c86e0f844426f5c4a70ed643ad2e6add5b5",
+      "ids_match": true,
+      "loss": 0.15614407169050537,
+      "windows_loss": 0.15614413136537894,
+      "loss_parity": true,
+      "gradient_norm": 8.599157333374023,
+      "windows_gradient_norm": 8.599156379699707,
+      "norm_parity": true,
+      "peak_allocated_mib": 1744.91650390625,
+      "peak_reserved_mib": 2016.0,
+      "free_mib": 1507
+    },
+    {
+      "step": 3,
+      "seconds": 69.73805658100173,
+      "examples": 16,
+      "actual_16_id_sha256": "eb99938efbf9d8dcf93b91fba59fa35fbc2e48b2fbdee8714cf59c4f76657347",
+      "ids_match": true,
+      "loss": 0.444815304409448,
+      "windows_loss": 0.4448153179466978,
+      "loss_parity": true,
+      "gradient_norm": 15.034375190734863,
+      "windows_gradient_norm": 15.03437328338623,
+      "norm_parity": true,
+      "peak_allocated_mib": 1744.91650390625,
+      "peak_reserved_mib": 2016.0,
+      "free_mib": 1497
+    }
+  ],
+  "started_utc": "2026-11-28T22:33:38.447601+00:00",
+  "incoming_validation": {
+    "recordings": 336,
+    "raw_hypothesis_or_limit_differences": [],
+    "wsl_wer": 12.567204301075268,
+    "windows_wer": 12.567204301075268,
+    "seconds": 310.6439526529866
+  },
+  "qualification_utc": "2026-11-28T22:41:38.356054+00:00",
+  "all_three_pass": true
+}

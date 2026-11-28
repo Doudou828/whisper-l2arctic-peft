@@ -1,0 +1,45 @@
+{
+  "dataset": "https://huggingface.co/datasets/openslr/librispeech_asr",
+  "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+  "recordings": 11126,
+  "audio": "16 kHz mono signed 16-bit PCM in FLAC",
+  "checksum": "Aggregate sorted recording IDs, each followed by NUL and the binary SHA-256 of the FLAC file or decoded little-endian PCM bytes.",
+  "splits": [
+    {
+      "source_file": "clean/validation/0000.parquet",
+      "source_sha256": "c816e936fed8b83d5e3de28795bff1bcd3b46b3f1a5815bad4395d20186a9770",
+      "recordings": 2703,
+      "manifest_sha256": "ed8688cd001ee298b851152696fbaffbc93903c4b0398cac86114c829302f8de",
+      "sorted_id_nul_flac_sha256": "a97d0369938502e6767e9c471b11e983f294d4c8f2297b0f5c1fb95bc7b0819c",
+      "sorted_id_nul_pcm_sha256": "b92855ce0edcf273206fa1160228e5d7ea64c8aff6bf323a51b357f1f587f711",
+      "pcm_frames": 310337932
+    },
+    {
+      "source_file": "other/validation/0000.parquet",
+      "source_sha256": "bcc1554c0d29e7e7f6902886ccdc089cc2cd3ce21b8396e62722bc7652cfcd06",
+      "recordings": 2864,
+      "manifest_sha256": "3b4ba466f880787bc4d3df5d0bb754ac5b805419cfcbac1fcd45d98120813a5f",
+      "sorted_id_nul_flac_sha256": "1d225ddf6c94f138114a8aab77d698e1ab5cc87ba40fbd33feb9bbdee43d75fc",
+      "sorted_id_nul_pcm_sha256": "1c5ec98a7162b7d51e8fe3ec0aafd2ea0729fd0c591a1fdcbd466bc911252cd9",
+      "pcm_frames": 294980246
+    },
+    {
+      "source_file": "clean/test/0000.parquet",
+      "source_sha256": "7113aa4c3cf963fb54697145719a7725f984c8836d1c494a554cbb9f1a017df0",
+      "recordings": 2620,
+      "manifest_sha256": "cb3538220aa94bd41d6dd33f02ee7ec9cbf62cb38d442dc48f68609606ec4ee5",
+      "sorted_id_nul_flac_sha256": "c831188942ad06a0c643313866d2f4d3459af82a88b2c3dd862c1ea87955b3a1",
+      "sorted_id_nul_pcm_sha256": "45ec195111a84c07baa638e8cd62273afaae914cd70e313ce49a26eb709bf17d",
+      "pcm_frames": 311239690
+    },
+    {
+      "source_file": "other/test/0000.parquet",
+      "source_sha256": "38e0c86a8104585c577badd707ca4331e20fa2c645f46180af0b7bcdecff9249",
+      "recordings": 2939,
+      "manifest_sha256": "28a7db0d1a751d3d2355648642c80b3260a7e8457518815758679330f3bdf799",
+      "sorted_id_nul_flac_sha256": "8390af2a1cdd39246d2673c16a7ae4875c08e2e9e15ff8e29ea6113338be204b",
+      "sorted_id_nul_pcm_sha256": "732f757106aec67f416e8ba3f22d4036e2ad1bed222b86dd6ae705e62d1b77e9",
+      "pcm_frames": 307673122
+    }
+  ]
+}

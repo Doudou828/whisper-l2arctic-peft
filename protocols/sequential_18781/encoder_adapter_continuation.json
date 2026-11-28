@@ -1,0 +1,31 @@
+{
+  "created_utc": "2026-11-28T17:34:17.142342+00:00",
+  "stages": [
+    2,
+    3
+  ],
+  "shared_lock": "whisper-native-runtime/gpu.lock",
+  "platform": "Windows native",
+  "original_protocol_sha256": "711fbdab58b431e23749b40ab7ac40671a471e35549a91a5cc07d32e9ea786f0",
+  "incoming_stage1_receipt_sha256": "bf83d52f27dbc2b01e63220ad5d8d8a8a11c9a75492d288e72ba3fbf9525dd4f",
+  "worker_sha256": "b91b27f739ab9e0aa1b535e475911f59eb9fdd4f97405ced8515c0248466a1a6",
+  "training_precision": "float32 master parameters with bfloat16 autocast forward; token-weighted CE",
+  "effective_batch": 16,
+  "physical_batch": 16,
+  "epochs": 3,
+  "validation_primary": 4,
+  "validation_sensitivity_batches": [
+    8,
+    32
+  ],
+  "validation_rule": "Score the full current group for incoming and all epoch ends. Minimize validation WER; earliest checkpoint wins ties. Publish choices for each batch and any ranking discrepancy.",
+  "incoming_state": "Same exact frozen decoder adapter and selected learned encoder as previous deployment. Fresh AdamW and linear stage schedule.",
+  "input_order": "Frozen original LoRA stage-specific full permutations. Retain the complete 16-example batches each epoch; compare actual recording-id SHA256.",
+  "allocator_cap_mib": 10240,
+  "environment": {
+    "torch": "2.8.0+cu129",
+    "transformers": "4.57.6",
+    "adapters": "1.3.0"
+  },
+  "common_reporting": "Unified separate FP16 greedy decoding; 424-token output cap."
+}
