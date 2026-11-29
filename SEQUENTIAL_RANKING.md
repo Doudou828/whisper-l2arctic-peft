@@ -17,6 +17,16 @@ LoRA had the lowest WER in both regimes, followed by the encoder bottleneck adap
 
 The estimated LoRA advantage over SeqBn was 0.399 percentage points when pooled (95% CI −0.165 to +0.976) and 0.986 after sequential training (+0.363 to +1.647). The sequential SeqBn advantage over soft prompt was 0.244 points (−0.758 to +1.465). Adjacent point estimates therefore give a more definite ordering than the intervals support. These are pointwise paired intervals over 172 prompts and six observed test speakers, with 5,000 bootstrap draws. The comparison uses one training seed and one accent order. Full fine-tuning completed all 579 stage-3 updates and retained the incoming stage-2 checkpoint on current-group development WER.
 
+The ranking changed during training. Full fine-tuning led after Arabic/Hindi by ten word errors over LoRA. LoRA led after the second and third stages. Each row ranks the four deployed checkpoints on the same full held-out L2 cohort, including accents the model had yet to see in training.
+
+| Most recent training group | First (WER) | Second (WER) | Third (WER) | Fourth (WER) |
+| --- | --- | --- | --- | --- |
+| Stage 1 · Arabic/Hindi | Full FT 14.313% | LoRA 14.423% | Prompt 14.534% | SeqBn 15.941% |
+| Stage 2 · Korean/Mandarin | LoRA 13.404% | Prompt 14.014% | SeqBn 14.434% | Full FT 14.844% |
+| Stage 3 · Spanish/Vietnamese | LoRA 13.260% | SeqBn 14.246% | Prompt 14.490% | Full FT 14.844% |
+
+On the two earlier accent groups, final WER changed by an average of −0.276 percentage points for LoRA, +0.673 for SeqBn, +0.601 for prompt and +0.887 for full fine-tuning. Each group's reference point is its own WER immediately after training on it, and the two groups receive equal weight.
+
 ## Held-out LibriSpeech retention
 
 Only the pooled soft prompt satisfied the +0.25 percentage-point limit on both source test sets. Every final sequential method exceeded the limit on at least one set. Unadapted Whisper had 3.379% WER on test-clean (2,620 recordings, 53,027 words) and 7.464% on test-other (2,939 recordings, 52,882 words). Positive changes below mean more word errors than unadapted Whisper.
@@ -113,6 +123,10 @@ python scripts/relocated_sequential_reporting.py --qualify --wait
 python scripts/relocated_sequential_reporting.py --verify
 python scripts/redecode_sequential_method_ranking.py --relocated-reporting
 ```
+
+During SeqBn stage-2 test evaluation, the 3,100 MiB standard-cache ceiling ran out of memory on test-other. Before resuming with a 3,800 MiB ceiling, the evaluator reproduced all 32 ordinary predictions on a saved test-clean batch that included a recording reaching the 424-token limit. The wider-cap control reproduced 87 errors over 718 words and retained at least 988 MiB of free GPU memory. The eight pooled and final held-out evaluations had already finished. [Wider standard-cache qualification](protocols/sequential_18781/wider_standard_reporting_qualification.json)
+
+To allow this recovery in the sequential controller, add `--wider-standard-reporting` to the reporting command. The controller checks for a recorded out-of-memory failure on the same output, runs the 32-recording control and rechecks available GPU memory before resuming.
 
 The run directory contains `evaluation_paths.json`, `sequential_method_ranking.json` and four CSVs covering scores, accent groups, paired effects and the pooled step-zero sensitivity. The independent audit recomputes normalized strings and word edit distances. Old-group forgetting is each prior group's current WER minus its WER just after learning that group, averaged equally across prior groups. The sensitivity lets each pooled method retain unadapted Whisper if it ties or improves upon its selected checkpoint on pooled L2 development.
 

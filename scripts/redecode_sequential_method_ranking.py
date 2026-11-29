@@ -52,7 +52,8 @@ def verify_spec(folder, split, base, spec):
         if any(actual.get(name) != sha for name,sha in spec["hashes"].items()):
             raise ValueError(f"Checkpoint differs from the archived selection in {folder}")
 
-def decode(folder, split, spec, baseline, lock_path, bounded_reporting=False, relocated_reporting=False):
+def decode(folder, split, spec, baseline, lock_path, bounded_reporting=False, relocated_reporting=False,
+           wider_standard_reporting=False):
     summary = folder/"summary.json"
     if summary.exists() and study.read(summary).get("status") == "complete":
         return True
@@ -65,9 +66,12 @@ def decode(folder, split, spec, baseline, lock_path, bounded_reporting=False, re
         args.append("--resume")
     log = OUT/(folder.name+".log")
     with FileLock(str(lock_path)):
-        if (bounded_reporting or relocated_reporting) and (OUT/"common_base_dev/summary.json").is_file():
+        if (bounded_reporting or relocated_reporting or wider_standard_reporting) and (OUT/"common_base_dev/summary.json").is_file():
             import bounded_sequential_reporting as reporting
-            code=reporting.run_locked(args[2:],public_log=log,relocated=relocated_reporting)
+            run_locked = reporting.run_locked
+            if wider_standard_reporting:
+                from wider_standard_reporting import run_locked
+            code=run_locked(args[2:],public_log=log,relocated=relocated_reporting)
             if code==reporting.BUSY:
                 return False
             if code:
@@ -114,7 +118,8 @@ def main(args):
                     folder=done[key]
                 else:
                     folder=OUT/f"common_{name}_{split}"
-                    if not decode(folder,split,spec,native_base,args.gpu_lock,args.bounded_reporting,args.relocated_reporting):
+                    if not decode(folder,split,spec,native_base,args.gpu_lock,args.bounded_reporting,
+                                  args.relocated_reporting,args.wider_standard_reporting):
                         time.sleep(20)
                         continue
                     verify_spec(folder,split,baseline,spec)
@@ -138,6 +143,8 @@ if __name__=="__main__":
                         help="When memory is constrained, qualify and apply a CUDA allocator cap while retaining the fixed decode protocol.")
     parser.add_argument("--relocated-reporting",action="store_true",
                         help="Also allow locally qualified host cache relocation when ordinary and allocator-capped decoding do not fit.")
+    parser.add_argument("--wider-standard-reporting",action="store_true",
+                        help="After a documented 3,100 MiB allocator OOM on the same output, qualify a 3,650 or 3,800 MiB standard-cache ceiling.")
     parser.add_argument("--audio-ready-dir",type=Path,help="Optional folder containing dev-ready and test-ready files for the complete staged corpora.")
     args=parser.parse_args()
     OUT.mkdir(exist_ok=True,parents=True)
