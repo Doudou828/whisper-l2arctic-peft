@@ -165,21 +165,38 @@ def stop_owned(proc):
     proc.wait(timeout=5)
 
 
-def attempt(args, cap, free, label, qualification=False, public_log=None):
+def prediction_counts(folder):
+    counts = {}
+    for file in folder.glob("*.predictions.jsonl"):
+        with file.open("rb") as stream:
+            count = 0
+            last = b""
+            for last in stream:
+                count += 1
+            if last:
+                try: json.loads(last)
+                except (ValueError, UnicodeDecodeError): count -= 1
+        counts[file.name] = count
+    return counts
+
+
+def attempt(args, cap, free, label, qualification=False, public_log=None, worker_file=None, mode_name=None):
     folder = fixed_args(args,qualification)
     task = HISTORY / "attempts" / f"{time.time_ns()}-{label}"
     task.mkdir(parents=True,exist_ok=False)
     args=list(args)
     if prepare_resume(folder,task) and "--resume" not in args:args.append("--resume")
+    initial_rows = prediction_counts(folder) if mode_name == "relocated" else None
     log=Path(public_log) if public_log is not None else task/"eval.log"
     error=task/"error.json"; env=dict(os.environ)
     env.update(PYTHONUTF8="1",HF_HUB_OFFLINE="1",TOKENIZERS_PARALLELISM="false",OMP_NUM_THREADS="4")
     if cap:env["PYTORCH_CUDA_ALLOC_CONF"]=ALLOC_CONF
     # Inherit the same interpreter and environment used to produce the common baseline.
-    command=([sys.executable,"-B","-u",str(Path(__file__).resolve()),"_worker",str(cap),str(error),*args] if cap
+    command=([sys.executable,"-B","-u",str(Path(worker_file or __file__).resolve()),"_worker",str(cap or 0),str(error),*args] if cap or worker_file
              else [sys.executable,str(EVAL),*args])
     print(f"Native reporting {label}: allocator {cap or 'ordinary'}, {free} MiB free; {log}",flush=True)
     minimum=free;priorities=[];missing=0;reason=None
+    host_low=roomy=0
     offset=log.stat().st_size if log.is_file() else 0
     with log.open("ab") as stream:
         proc=subprocess.Popen(command,cwd=PROJECT,env=env,stdout=stream,stderr=subprocess.STDOUT)
@@ -193,6 +210,15 @@ def attempt(args, cap, free, label, qualification=False, public_log=None):
                 if missing<3:continue
                 reason="telemetry unavailable";stop_owned(proc);break
             minimum=min(minimum,now);priorities=(priorities+[now])[-2:]
+            if mode_name in {"relocated", "relocated-qualification"}:
+                import psutil
+                host_low = host_low+1 if psutil.virtual_memory().available < 3000*2**20 else 0
+                if host_low >= 2:
+                    reason="host memory pressure";stop_owned(proc);break
+                # At this point the regular bounded route can retry admission.
+                roomy = roomy+1 if now >= 3500 else 0
+                if roomy == 3 and mode_name == "relocated":
+                    (task/"yield-to-ordinary").touch()
             if now<450 or (len(priorities)==2 and max(priorities)<600):
                 reason="physical headroom watchdog";stop_owned(proc);break
         code=proc.wait()
@@ -200,9 +226,13 @@ def attempt(args, cap, free, label, qualification=False, public_log=None):
     with log.open("rb") as stream:
         stream.seek(max(offset,log.stat().st_size-16000));tail=stream.read().decode(errors="replace")
     text=(issue.get("message","")+" "+tail).lower()
-    recoverable=reason is not None or any(x in text for x in ("out of memory", "cuda error: unknown error", "cuda initialization", "cuda driver error"))
-    info={"output":str(folder),"mode":"bounded" if cap else "ordinary","cap_mib":cap,"free_start_mib":free,
+    recoverable=reason is not None or any(x in text for x in ("reporting capacity recovered", "out of memory", "cuda error: unknown error", "cuda initialization", "cuda driver error"))
+    info={"output":str(folder),"mode":mode_name or ("bounded" if cap else "ordinary"),"cap_mib":cap,"free_start_mib":free,
           "minimum_sampled_driver_free_mib":minimum if cap else None,"returncode":code,"note":reason,"error":issue,"log":str(log)}
+    if (task/"cache-activity.json").is_file():
+        info["cache_activity"]=read(task/"cache-activity.json")
+    if initial_rows is not None:
+        info.update(initial_completed_rows=initial_rows, final_completed_rows=prediction_counts(folder))
     save(task/"attempt.json",info)
     if code or reason:
         print(f"Reporting child returned {code}: {reason or issue}; {log}",flush=True)
@@ -245,25 +275,34 @@ def qualification(cap, free, signature):
     return 0 if info["minimum_sampled_driver_free_mib"]>=MARGIN else BUSY
 
 
-def run_locked(args=None, *, qualify_only=False, force_cap=None, public_log=None):
+def run_locked(args=None, *, qualify_only=False, force_cap=None, public_log=None, relocated=False):
     """Caller owns the shared Windows GPU lock. Return 75 to release and requeue."""
     peaks,signature=profile()
     try:free=free_mib()
     except (subprocess.SubprocessError,OSError,ValueError,IndexError):return BUSY
     mode,cap=plan(free,peaks,force_cap)
-    if mode=="defer":return BUSY
+    def fallback(refresh=False):
+        if not relocated or qualify_only:
+            return BUSY
+        try: current = free_mib() if refresh else free
+        except (subprocess.SubprocessError, OSError, ValueError, IndexError): return BUSY
+        if current >= ORDINARY:
+            return BUSY
+        from relocated_sequential_reporting import run_locked as run_relocated
+        return run_relocated(args, current, public_log)
+    if mode=="defer":return fallback()
     if mode=="bounded":
         previous=HISTORY/"qualification/last_capacity_failure.json"
         if previous.exists():
             failure=read(previous)
             if (failure["signature"]==signature and cap<=failure["cap_mib"] and free<failure["free_mib"]+64
-                    and time.time()-failure["time"]<120):return BUSY
+                    and time.time()-failure["time"]<120):return fallback()
         code=qualification(cap,free,signature)
-        if code:return code
+        if code:return fallback(refresh=True) if code==BUSY else code
         if not qualify_only:
             try:current=free_mib()
             except (subprocess.SubprocessError,OSError,ValueError,IndexError):return BUSY
-            if current<cap+MARGIN:return BUSY
+            if current<cap+MARGIN:return fallback(refresh=True)
             free=current
     if qualify_only:
         if mode=="ordinary":print("Ordinary capacity. Use --force-cap to qualify a bounded route.",flush=True)
@@ -274,9 +313,11 @@ def run_locked(args=None, *, qualify_only=False, force_cap=None, public_log=None
     if failure_file.exists():
         last=read(failure_file)
         if (last["mode"]==mode and (cap or 0)<=(last["cap"] or 0) and free<last["free_mib"]+64
-                and time.time()-last["time"]<120):return BUSY
+                and time.time()-last["time"]<120):return fallback() if mode=="bounded" else BUSY
     code,_=attempt(args,cap,free,"decode",public_log=public_log)
-    if code==BUSY:save(failure_file,dict(mode=mode,cap=cap,free_mib=free,time=time.time(),output=str(output)))
+    if code==BUSY:
+        save(failure_file,dict(mode=mode,cap=cap,free_mib=free,time=time.time(),output=str(output)))
+        if mode=="bounded":return fallback(refresh=True)
     return code
 
 

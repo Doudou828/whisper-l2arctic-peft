@@ -1,0 +1,249 @@
+{
+  "variant": "Cross-attention cache stored on host between decoder layers, dormant FP16 decoder weights parked during encoder execution, original CUDA arithmetic and batch boundaries",
+  "records_checked_with_overlapping_cohorts": 556,
+  "maximum_observed_peak_mib": 1061.3740234375,
+  "frozen_evaluator_sha256": "8430fd4a4012ec37759272c1a88267b41553704d4480aa2498a2a79edfcc000d",
+  "transport_sha256": "1f382d3b01e117d2dd63bf4801b32597cf04b51f34b588d3873e628414938dd9",
+  "worker_sha256": "8289db3242c0ab2be8b4e3935aab76cf7c591547456a4f4eb10fb669ab0c86d2",
+  "supervisor_sha256": "5c3ad6da6e357d98a3d5eb4cd6fbe027dff5369e13c5fb4eb8090aa1d482af3f",
+  "ordinary_priority_threshold_mib": 4916,
+  "headroom_mib": 650,
+  "compared_fields": [
+    "id",
+    "reference",
+    "hypothesis",
+    "reference_normalized",
+    "hypothesis_normalized",
+    "generation_limit_reached",
+    "hits",
+    "substitutions",
+    "deletions",
+    "insertions"
+  ],
+  "verification": [
+    {
+      "method": "base",
+      "scope": "first original physical batch per listed dataset",
+      "native_receipt_sha256": "1440180984f61ca295e54860a073af3b9839987684a6ed284b825896b49a7e9a",
+      "exact_matched_rows": 96,
+      "datasets": {
+        "l2_val_dual": {
+          "rows": 32,
+          "reference_words": 281,
+          "word_errors": 36,
+          "ordinary_reference_sha256": "1f88ca141458365068466651135c9a48e7aea85425bf8ea9170934dabf2ade3b",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "12f1409dbc48542084e4b18147795ddd8805873435ef7ed08314c50447f5e35d"
+        },
+        "libri_dev_clean": {
+          "rows": 32,
+          "reference_words": 486,
+          "word_errors": 12,
+          "ordinary_reference_sha256": "0ee87dad5b4d127873f986f3783bec0cca98ca817677fe863217fc2fd8ae5093",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "95fd09a06a10ea9bb8b333492ddab613479daba0364cc0a27b614fe2412db901"
+        },
+        "libri_dev_other": {
+          "rows": 32,
+          "reference_words": 503,
+          "word_errors": 36,
+          "ordinary_reference_sha256": "790899d6ae5ebd353208e3feb689f0465ac4b4f35735040041953fdfc309322a",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "2c5dc741f9944d248da422df5302f13189fc85b9efa1f1ee434fd65911836bf6"
+        }
+      }
+    },
+    {
+      "method": "lora",
+      "scope": "first original physical batch per listed dataset",
+      "native_receipt_sha256": "e1c890627d55af47f8cbfefbe813576fcf42d292af8649611f97af20e7144a65",
+      "exact_matched_rows": 96,
+      "datasets": {
+        "l2_val_dual": {
+          "rows": 32,
+          "reference_words": 281,
+          "word_errors": 26,
+          "ordinary_reference_sha256": "1004790a81fe22d644310d323916c64e74071618dd9210592219ffefa9bd9133",
+          "peak_allocated_mib": 1058.248046875,
+          "ordered_recording_ids_sha256": "12f1409dbc48542084e4b18147795ddd8805873435ef7ed08314c50447f5e35d"
+        },
+        "libri_dev_clean": {
+          "rows": 32,
+          "reference_words": 486,
+          "word_errors": 13,
+          "ordinary_reference_sha256": "52e99fa72e179515dd696a1ddcf285c37b5b43a58b4b14ebcbeefb8a40048a18",
+          "peak_allocated_mib": 1058.248046875,
+          "ordered_recording_ids_sha256": "95fd09a06a10ea9bb8b333492ddab613479daba0364cc0a27b614fe2412db901"
+        },
+        "libri_dev_other": {
+          "rows": 32,
+          "reference_words": 503,
+          "word_errors": 40,
+          "ordinary_reference_sha256": "1ef95131c3a47a718fe0b8a3606010f1ef6461fda44353310ab02e89b205e506",
+          "peak_allocated_mib": 1058.248046875,
+          "ordered_recording_ids_sha256": "2c5dc741f9944d248da422df5302f13189fc85b9efa1f1ee434fd65911836bf6"
+        }
+      }
+    },
+    {
+      "method": "adapter",
+      "scope": "first original physical batch per listed dataset",
+      "native_receipt_sha256": "c59f3d1e468734b297216d2700d730e997664617470c2ddbe0fb629269745cd8",
+      "exact_matched_rows": 96,
+      "datasets": {
+        "l2_test_dual": {
+          "rows": 32,
+          "reference_words": 272,
+          "word_errors": 15,
+          "ordinary_reference_sha256": "91caa9f06dc20141fa18193493be0ca89c2e7e9602e340ee6000f5e6da2baf15",
+          "peak_allocated_mib": 1061.3740234375,
+          "ordered_recording_ids_sha256": "8ff402e0554819880f1f0fd32954c1068b50c7f9db943d1f581f2f80dbf6ea16"
+        },
+        "libri_test_clean": {
+          "rows": 32,
+          "reference_words": 629,
+          "word_errors": 26,
+          "ordinary_reference_sha256": "335f198be72f180fd796373c8340ddb255cb5be6728611b3ec1ff96fba110196",
+          "peak_allocated_mib": 1061.3740234375,
+          "ordered_recording_ids_sha256": "413f4693d4b1157b0e118385a92007b5d8545cc3caef04260f08ddd032bfa4d2"
+        },
+        "libri_test_other": {
+          "rows": 32,
+          "reference_words": 631,
+          "word_errors": 31,
+          "ordinary_reference_sha256": "39b783fcff0b083bdc14e13fd14dc8eb85f9aaade24b260fb46c261c0222b9ef",
+          "peak_allocated_mib": 1061.3740234375,
+          "ordered_recording_ids_sha256": "8b099246839ae0bded8970de4900c0bcfd74f58056e7eddea932e59e284fb0ee"
+        }
+      }
+    },
+    {
+      "method": "prompt",
+      "scope": "first original physical batch per listed dataset",
+      "native_receipt_sha256": "8574955b6fb39814bd319718c7ac10481364fb5226b6b06f4c6f4f5202e894d2",
+      "exact_matched_rows": 32,
+      "datasets": {
+        "l2_test_dual": {
+          "rows": 32,
+          "reference_words": 272,
+          "word_errors": 10,
+          "ordinary_reference_sha256": "eec01afd1522b8901b1fdab65fdfc5d65e3076aef4b9a76e785d43580b169774",
+          "peak_allocated_mib": 1059.10986328125,
+          "ordered_recording_ids_sha256": "8ff402e0554819880f1f0fd32954c1068b50c7f9db943d1f581f2f80dbf6ea16"
+        }
+      }
+    },
+    {
+      "method": "sft",
+      "scope": "first original physical batch per listed dataset",
+      "native_receipt_sha256": "71feabd5ac11ffe6f408a6f143968be0ffa6acd9cd04c5aca86f813eb3526184",
+      "exact_matched_rows": 32,
+      "datasets": {
+        "l2_test_dual": {
+          "rows": 32,
+          "reference_words": 272,
+          "word_errors": 17,
+          "ordinary_reference_sha256": "c0852296db6b101212a8e74e86000a25b6500c360fa8b8d892476f96b3931a06",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "8ff402e0554819880f1f0fd32954c1068b50c7f9db943d1f581f2f80dbf6ea16"
+        }
+      }
+    },
+    {
+      "method": "base",
+      "scope": "LibriSpeech first original physical batch and two long utterances per split",
+      "native_receipt_sha256": "8ab0809582929b3b7a8f56a837a00a320e9ef4b63282fb6df29bc3adc1f8c1a8",
+      "exact_matched_rows": 68,
+      "datasets": {
+        "libri_test_clean": {
+          "rows": 34,
+          "reference_words": 797,
+          "word_errors": 32,
+          "ordinary_reference_sha256": "db62e9c85ae7a3652cd09b11566d9ca4117c97ae79d3ea390bba2ebb2681d1c1",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "5d00ae68ca1f926b341347f511de4e0c37fefb86c5b84cfe81d9ce29b8d50349",
+          "long_recording_ids": [
+            "libri_2094-142345-0008",
+            "libri_2094-142345-0010"
+          ]
+        },
+        "libri_test_other": {
+          "rows": 34,
+          "reference_words": 799,
+          "word_errors": 42,
+          "ordinary_reference_sha256": "3d88d4d9531b52e0fcb74bbeae67599c06ae585cd07c02a4655a9c0edaecd464",
+          "peak_allocated_mib": 1058.248046875,
+          "ordered_recording_ids_sha256": "072c0108c0c8aaaa341925a8241f194844cbb564b812d5aa72d3dc360fcf8609",
+          "long_recording_ids": [
+            "libri_7018-75789-0029",
+            "libri_3080-5032-0018"
+          ]
+        }
+      }
+    },
+    {
+      "method": "prompt",
+      "scope": "LibriSpeech first original physical batch and two long utterances per split",
+      "native_receipt_sha256": "75b49b5813c755b2474d12edef13073f7908ef18fd0e428f052c16ad4553969b",
+      "exact_matched_rows": 68,
+      "datasets": {
+        "libri_test_clean": {
+          "rows": 34,
+          "reference_words": 797,
+          "word_errors": 34,
+          "ordinary_reference_sha256": "67b009a97a1c813482edb56714db69c6856805e8036a9d4c43c7caf83dfff193",
+          "peak_allocated_mib": 1059.10986328125,
+          "ordered_recording_ids_sha256": "5d00ae68ca1f926b341347f511de4e0c37fefb86c5b84cfe81d9ce29b8d50349",
+          "long_recording_ids": [
+            "libri_2094-142345-0008",
+            "libri_2094-142345-0010"
+          ]
+        },
+        "libri_test_other": {
+          "rows": 34,
+          "reference_words": 799,
+          "word_errors": 45,
+          "ordinary_reference_sha256": "ac067baec05449f37f9920cd19544e2532a11d6a7e33620d9b3330b0e2eeae1e",
+          "peak_allocated_mib": 1058.25830078125,
+          "ordered_recording_ids_sha256": "072c0108c0c8aaaa341925a8241f194844cbb564b812d5aa72d3dc360fcf8609",
+          "long_recording_ids": [
+            "libri_7018-75789-0029",
+            "libri_3080-5032-0018"
+          ]
+        }
+      }
+    },
+    {
+      "method": "sft",
+      "scope": "LibriSpeech first original physical batch and two long utterances per split",
+      "native_receipt_sha256": "14a9549ed2e498365fb8a111633f84d43f8225337a82708549635118a1bd8efb",
+      "exact_matched_rows": 68,
+      "datasets": {
+        "libri_test_clean": {
+          "rows": 34,
+          "reference_words": 797,
+          "word_errors": 58,
+          "ordinary_reference_sha256": "aba63b94f5edef727ddb930bfb542b83b6e0cee41cd1f3c60d40ce5ac0a0e978",
+          "peak_allocated_mib": 1059.099609375,
+          "ordered_recording_ids_sha256": "5d00ae68ca1f926b341347f511de4e0c37fefb86c5b84cfe81d9ce29b8d50349",
+          "long_recording_ids": [
+            "libri_2094-142345-0008",
+            "libri_2094-142345-0010"
+          ]
+        },
+        "libri_test_other": {
+          "rows": 34,
+          "reference_words": 799,
+          "word_errors": 68,
+          "ordinary_reference_sha256": "9e6fc5c5d4f8aa4674a6e5cd00c3c0707597e59fe74c52b989f4c80862e08efd",
+          "peak_allocated_mib": 1058.248046875,
+          "ordered_recording_ids_sha256": "072c0108c0c8aaaa341925a8241f194844cbb564b812d5aa72d3dc360fcf8609",
+          "long_recording_ids": [
+            "libri_7018-75789-0029",
+            "libri_3080-5032-0018"
+          ]
+        }
+      }
+    }
+  ]
+}

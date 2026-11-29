@@ -91,6 +91,16 @@ Greedy reporting uses FP16, batch 32, one beam, at most 424 new tokens, the pinn
 
 The optional `--bounded-reporting` flag uses a CUDA allocator ceiling when free GPU memory is constrained. Install `psutil` in the common evaluation environment for its child-process watchdog. Qualification checks 96 recordings from each of the three development sets against the ordinary common baseline. At 3,100 MiB, all 288 matched on recording ID, normalized transcript, token-limit flag and per-utterance edit counts. The same evaluator, FP16 kernels, physical batch 32 and token limit apply. The controller preserves original physical batch boundaries on a resumed decode. Omitting the flag runs the ordinary allocation path. [Development qualification](protocols/sequential_18781/bounded_reporting_qualification.json)
 
+Under tighter memory limits, the reporting worker stored dormant FP16 decoder weights on the host during encoder computation and restored the immutable cross-attention keys and values to CUDA for each decoder layer. Before the first scientific use on the final SeqBn test evaluation, eight qualification checks covered the base model and all four adaptation methods. All 556 recording comparisons, including overlapping cohorts and long LibriSpeech utterances, matched the same-host reference on raw and normalized transcripts, token-limit flags and edit counts. Peak live CUDA allocation across those checks was 1,061.4 MiB. [Cache relocation qualification](protocols/sequential_18781/relocated_reporting_qualification.json)
+
+To enable that storage mode on a new host, first run the ordinary and relocated controls together using the same evaluation environment. The second command rechecks all saved control outputs on CPU. The final command uses ordinary or capped reporting when space permits and the qualified cache relocation when memory is tighter.
+
+```sh
+python scripts/relocated_sequential_reporting.py --qualify --wait
+python scripts/relocated_sequential_reporting.py --verify
+python scripts/redecode_sequential_method_ranking.py --relocated-reporting
+```
+
 The run directory contains `evaluation_paths.json`, `sequential_method_ranking.json` and four CSVs covering scores, accent groups, paired effects and the pooled step-zero sensitivity. The independent audit recomputes normalized strings and word edit distances. Old-group forgetting is each prior group's current WER minus its WER just after learning that group, averaged equally across prior groups. The sensitivity lets each pooled method retain unadapted Whisper if it ties or improves upon its selected checkpoint on pooled L2 development.
 
 All six method pairs use 5,000 paired cluster-bootstrap draws seeded at 18781. L2 sampling clusters all six speakers' recordings for each prompt. LibriSpeech sampling clusters recordings by speaker. For each pair the analysis estimates both within-regime gaps and the sequential-minus-pooled change in gap on matched recordings. Intervals are pointwise, conditional on the observed speakers, selected fits, seed and accent order. The two regimes use each method's specified optimizer resets and checkpoint schedules.

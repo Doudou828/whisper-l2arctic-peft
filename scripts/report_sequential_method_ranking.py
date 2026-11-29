@@ -40,6 +40,11 @@ def table(headers, rows):
 
 def with_deployment_details(data, deployments):
     """Attach receipt-derived selection diagnostics without changing scored measurements."""
+    sft = (deployments or {}).get("sft", {}).get("3", {})
+    if "best_step" in sft:
+        if sft["best_step"] == 0 and sft["incoming_weights_sha256"] != sft["deployed_weights_sha256"]:
+            raise ValueError("Stage-3 Full FT selected step zero but deployed different weights")
+        data = {**data, "full_ft_stage3_step":sft["best_step"]}
     receipt = (deployments or {}).get("adapter", {}).get("3", {})
     check = receipt.get("validation_batch_check")
     if not check:
@@ -115,6 +120,9 @@ def render(data, lang, artifacts=True):
     "表中单位均为 WER 百分点。差距为第一种方法减第二种方法，负值有利于第一种方法。按朗读句子进行 5,000 次配对自助抽样，固定这六位测试说话人。六个区间分别计算，未作多重比较校正。")+"</p>")
     sensitivity=data["pooled_unadapted_candidate_sensitivity"]
     h.append("<h2>"+t("Checkpoint selection and scope","检查点选择与结论范围")+"</h2>")
+    if data.get("full_ft_stage3_step") == 0:
+        h.append("<p>"+t("Full FT selected update zero on third-stage validation. The deployed model kept its stage-2 weights after all three stage-3 epochs were evaluated.",
+                         "全量微调在第三阶段评估了三个轮末候选。当前组开发集选中第 0 步，最终部署的权重与第二阶段相同。")+"</p>")
     diag = data.get("encoder_stage3_selection")
     if diag:
         batch, picks = diag["primary_batch"], diag["choices"]
@@ -127,10 +135,14 @@ def render(data, lang, artifacts=True):
         evidence = (' <a href="data/sequential_method_deployments.json">'+t("Stage selections","各阶段选择记录")+"</a>") if artifacts else ""
         h.append("<p>"+t(f"For the stage-3 encoder adapter, the predeclared selection batch of {batch} chose {selected(batch)} on all {diag['rows']} Spanish/Vietnamese development recordings. On the same recordings, {en}.",
                          f"第三阶段的编码器适配器在全部 {diag['rows']} 条西班牙语／越南语组开发录音上，以预定批量 {batch} 选中{selected(batch)}。使用相同录音时，{cn}。")+evidence+"</p>")
-    h.append("<p>"+t("Each sequential stage considered retaining its incoming model as well as three epoch-end candidates, choosing the earliest minimum on current-group validation. The pooled comparison uses the four original full-data recipes. As a sensitivity check, allowing each pooled method to keep unadapted Whisper when it scored at least as well on L2 development selected the base for ",
-    "每个顺序阶段从进入该阶段的模型和三个轮末检查点中选择当前组开发 WER 最低者，平局取较早者。混合训练使用原有全量数据方案。作为敏感性检查，如果混合训练也允许在 L2 开发集上保留表现相同或更好的原始模型，则会为 ")+
-    ", ".join(names[m] for m,v in sensitivity["candidate_selected_by_method"].items() if v=="base")+t(". Its resulting pooled test order was "," 保留原始模型。此时混合训练的测试排名为 ")+order(sensitivity["rankings"]["test"]["rank_by_l2"])+t(".","。")+"</p>")
-    h.append("<p>"+t("One training seed and one accent order were evaluated, with one test speaker per accent. The comparison includes each recipe's learning rate, optimizer restarts and checkpoint schedule. It measures the observed ranking for these recipes. Attributing the change solely to data order would require an independently controlled schedule and additional orders.",
+    fallback = [names[m] for m,v in sensitivity["candidate_selected_by_method"].items() if v=="base"]
+    fallback_text = (t("Unadapted Whisper was selected for ", "以下方法选中原始模型：")+
+                     ", ".join(fallback)+t(". ", "。") if fallback else
+                     t("All four methods retained their trained models. ", "四种方法均保留各自训练后的模型。"))
+    h.append("<p>"+t("Each sequential stage compared its incoming model and three epoch-end candidates on current-group validation, taking the earliest minimum. The pooled results use the four original full-data recipes. A sensitivity check also allowed unadapted Whisper when its L2 development WER matched or improved on the trained model. ",
+                     "每个顺序阶段用当前组开发集比较输入模型和三个轮末检查点，平局取较早者。混合训练采用原有四种全量方案。敏感性检查额外允许在原始 Whisper 的 L2 开发 WER 相同或更低时选择原始模型。")+
+             fallback_text+t("The resulting pooled test order was ","此时混合训练的测试排名为 ")+order(sensitivity["rankings"]["test"]["rank_by_l2"])+t(".","。")+"</p>")
+    h.append("<p>"+t("One training seed and one accent order were evaluated, with one test speaker per accent. The comparison includes each recipe's learning rate, optimizer restarts and checkpoint schedule. Attributing observed WER differences solely to data order would require an independently controlled schedule and additional orders.",
     "本实验使用一个主种子和一种口音顺序，每种口音只有一位测试说话人。对比同时包含各训练方案的学习率、优化器重置和检查点选择安排。若要将差异单独归因于数据顺序，还需对齐训练日程并测试更多顺序。")+"</p>")
     if artifacts:
         h.append('<p><a href="data/sequential_method_scores.csv">'+t("Stage-level scores","各阶段完整分数")+'</a> · <a href="data/sequential_method_groups.csv">'+t("Accent group scores","各口音组分数")+'</a> · <a href="data/sequential_method_paired.csv">'+t("Paired intervals","配对区间")+'</a></p>')
