@@ -40,6 +40,12 @@ Only the pooled soft prompt satisfied the +0.25 percentage-point limit on both s
 
 The budget uses each observed WER change. On test-other, the pooled prompt's +0.229 point change had a pointwise 95% speaker-bootstrap interval of −0.017 to +0.465. Sequential LoRA's +0.304 had an interval of +0.022 to +0.585. Both intervals cross the budget boundary. Held-out eligibility describes these test recordings. Deployment selection uses development data.
 
+## Development ranking and deployment selection
+
+The unfiltered development order changed between the two regimes. For the 100% pooled fits it was LoRA (9.705% WER), SeqBn (10.366%), prompt (10.535%) and full fine-tuning (12.440%). After the final sequential stage it was LoRA (10.098%), prompt (10.624%), SeqBn (10.972%) and full fine-tuning (11.297%). Prompt and SeqBn exchanged places on development and finished in the same order across regimes on test.
+
+The development selection rule chose LoRA in both regimes. Relative to unadapted Whisper, its dev-clean/dev-other WER changes were +0.122/−0.033 percentage points when pooled and +0.057/−0.144 after sequential training. Both deployments exceeded the test-other budget. Pooled prompt was the only method to meet both held-out budgets across the eight candidates.
+
 ## Inputs
 
 Run commands from the checkout root. Python 3.11+ and an NVIDIA CUDA GPU are required for fitting and decoding. The common evaluation environment used CUDA PyTorch 2.8.0+cu129, Transformers 4.57.6, AdapterHub `adapters==1.3.0`, PEFT 0.22.0, jiwer 4.0.0 and the audio/tokenizer dependencies in the evaluation guide. Install these in the environment running the commands. The older pilot environment is specified separately. [Pilot and pooled recipes](PILOT.md) · [Evaluation setup](EVALUATION_README.md)

@@ -78,8 +78,10 @@ def render(data, lang, artifacts=True):
     base = measured["test","base",0,"base"]
     title=t("Does sequential adaptation change the method ranking?","顺序适配是否改变四种方法的排名？")
     h=[f'<div class="tag">18-781 · Whisper-small · L2-ARCTIC / LibriSpeech</div><h1>{title}</h1>']
-    claim=(t("The held-out L2 ranking changed.","按 L2 测试词错误率排序，名次发生了变化。") if comparisons["all_rank_changed"]
-           else t("The held-out L2 ranking stayed the same.","按 L2 测试词错误率排序，两种训练方式的名次相同。"))
+    claim=(t("After stage 3, the held-out L2 ranking differed from pooled training.","第三阶段结束后，L2 测试排名与混合训练不同。") if comparisons["all_rank_changed"]
+           else t("After stage 3, the held-out L2 ranking matched pooled training.","第三阶段结束后，L2 测试排名与混合训练相同。"))
+    if any(ranks["test"][f"stage_{stage}"]["rank_by_l2"] != final["rank_by_l2"] for stage in (1,2)):
+        claim += t(" The order changed during training.","训练过程中名次发生过变化。")
     h.append(f'<div class="call"><b>{claim}</b><br>'+t("Pooled","混合训练")+"　"+order(pooled["rank_by_l2"])+"<br>"+t("Sequential, after stage 3","顺序训练，第三阶段后")+"　"+order(final["rank_by_l2"])+"</div>")
     h.append("<p>"+t("The four methods trained on the same 9,411 target recordings. The sequential curriculum introduced Arabic/Hindi, Korean/Mandarin and Spanish/Vietnamese L1 speakers in that order. Lower word error rate (WER) is better. Testing used the same 1,011 held-out L2 recordings, English normalizer, greedy decoder, FP16 batch of 32 and 424-token cap.",
     "四种方法使用同一组 9,411 条目标域英语录音。顺序训练依次引入母语为阿拉伯语／印地语、韩语／普通话、西班牙语／越南语的说话人。WER（词错误率）越低越好。测试统一使用 1,011 条留出 L2 录音、英语规范化、贪心解码、FP16、批量 32，以及 424 个生成词元的上限。")+"</p>")
@@ -91,6 +93,14 @@ def render(data, lang, artifacts=True):
     h.append(table([t("Method","方法"),t("Pooled L2 %","混合 L2 %"),t("Sequential L2 %","顺序 L2 %"),t("Change (pp)","变化（百分点）"),"LS clean %","LS other %"],rows))
     h.append('<p class="caption">'+t("The last two columns show the final sequential model. The unadapted baseline scored ","最后两列为顺序训练后的 LibriSpeech 测试 WER。原始模型在 L2、LS clean 和 LS other 上的 WER 依次为 ")+
              " / ".join(number(base[k])+"%" for k in ("l2_wer_percent","ls_clean_wer_percent","ls_other_wer_percent"))+t(" on L2, LS clean and LS other.", "。")+"</p>")
+    dev_pooled = ranks["dev"]["pooled_100"]["rank_by_l2"]
+    dev_final = ranks["dev"]["stage_3"]["rank_by_l2"]
+    if dev_pooled != dev_final:
+        h.append('<p class="caption">'+t("The development-set L2 order changed from ", "开发集上，混合训练按 L2 WER 的排名为 ")+
+                 order(dev_pooled)+t(" under pooled training to ", "，顺序训练结束后为 ")+order(dev_final)+
+                 t(" after sequential training.", "。")+"</p>")
+    else:
+        h.append('<p class="caption">'+t("Both regimes had the same development-set L2 order, ", "开发集上的两种训练方式也得到相同的 L2 排名，依次为 ")+order(dev_final)+t(".", "。")+"</p>")
     h.append("<h2>"+t("Source retention","源域保持能力")+"</h2>")
     h.append(table([t("Evaluation","比较方式"),t("Development rank within budget","开发集达标方法排序"),t("Test rank within budget","测试集达标方法排序")],
              [[t("Pooled","混合训练"),order(ranks['dev']['pooled_100']['rank_within_both_source_budgets']),order(pooled['rank_within_both_source_budgets'])],
