@@ -1,0 +1,52 @@
+{
+  "cap_mib": 3100,
+  "minimum_sampled_driver_free_mib": 1870,
+  "measured_physical_footprint_mib": 2850,
+  "prefix_results": {
+    "l2_val_dual": {
+      "recordings": 96,
+      "exact_transcript_flag_count_matches": 96,
+      "words": 846,
+      "word_errors": 113,
+      "cuda_peak_allocated_mib": 2421.986328125
+    },
+    "libri_dev_clean": {
+      "recordings": 96,
+      "exact_transcript_flag_count_matches": 96,
+      "words": 1628,
+      "word_errors": 51,
+      "cuda_peak_allocated_mib": 2421.986328125
+    },
+    "libri_dev_other": {
+      "recordings": 96,
+      "exact_transcript_flag_count_matches": 96,
+      "words": 1746,
+      "word_errors": 138,
+      "cuda_peak_allocated_mib": 2421.986328125
+    }
+  },
+  "validation": {
+    "evaluator_sha256": "8430fd4a4012ec37759272c1a88267b41553704d4480aa2498a2a79edfcc000d",
+    "base_protocol_sha256": "87c72a958b1a9a0d4bc7f9a82a8a6a80747c1021be89a42d52c62e06d2383c6b",
+    "reference_prediction_sha256": {
+      "l2_val_dual": "1f88ca141458365068466651135c9a48e7aea85425bf8ea9170934dabf2ade3b",
+      "libri_dev_clean": "0ee87dad5b4d127873f986f3783bec0cca98ca817677fe863217fc2fd8ae5093",
+      "libri_dev_other": "790899d6ae5ebd353208e3feb689f0465ac4b4f35735040041953fdfc309322a"
+    },
+    "allocator": "garbage_collection_threshold:0.68,expandable_segments:True",
+    "prefix_rows_per_set": 96,
+    "baseline_environment": {
+      "device": "cuda",
+      "machine": "Windows-11-10.0.26200-SP0",
+      "python": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:37:03) [MSC v.1929 64 bit (AMD64)]",
+      "torch": "2.8.0+cu129",
+      "transformers": "4.57.6",
+      "jiwer": "4.0.0",
+      "scipy": "1.18.1",
+      "soundfile": "0.13.1",
+      "numpy": "2.5.5",
+      "peft": null,
+      "adapters": null
+    }
+  }
+}

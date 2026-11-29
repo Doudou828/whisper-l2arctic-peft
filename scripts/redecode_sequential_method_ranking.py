@@ -52,7 +52,7 @@ def verify_spec(folder, split, base, spec):
         if any(actual.get(name) != sha for name,sha in spec["hashes"].items()):
             raise ValueError(f"Checkpoint differs from the archived selection in {folder}")
 
-def decode(folder, split, spec, baseline, lock_path):
+def decode(folder, split, spec, baseline, lock_path, bounded_reporting=False):
     summary = folder/"summary.json"
     if summary.exists() and study.read(summary).get("status") == "complete":
         return True
@@ -65,6 +65,14 @@ def decode(folder, split, spec, baseline, lock_path):
         args.append("--resume")
     log = OUT/(folder.name+".log")
     with FileLock(str(lock_path)):
+        if bounded_reporting and (OUT/"common_base_dev/summary.json").is_file():
+            import bounded_sequential_reporting as reporting
+            code=reporting.run_locked(args[2:],public_log=log)
+            if code==reporting.BUSY:
+                return False
+            if code:
+                raise RuntimeError(f"Reporting child exited {code}: {folder}")
+            return True
         query = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True,text=True,timeout=15)
         if query.returncode or int(query.stdout.strip().splitlines()[0]) < 4800:
             return False
@@ -106,7 +114,7 @@ def main(args):
                     folder=done[key]
                 else:
                     folder=OUT/f"common_{name}_{split}"
-                    if not decode(folder,split,spec,native_base,args.gpu_lock):
+                    if not decode(folder,split,spec,native_base,args.gpu_lock,args.bounded_reporting):
                         time.sleep(20)
                         continue
                     verify_spec(folder,split,baseline,spec)
@@ -126,6 +134,8 @@ def main(args):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu-lock",type=Path,default=OUT/".gpu.lock")
+    parser.add_argument("--bounded-reporting",action="store_true",
+                        help="When memory is constrained, qualify and apply a CUDA allocator cap while retaining the fixed decode protocol.")
     parser.add_argument("--audio-ready-dir",type=Path,help="Optional folder containing dev-ready and test-ready files for the complete staged corpora.")
     args=parser.parse_args()
     OUT.mkdir(exist_ok=True,parents=True)

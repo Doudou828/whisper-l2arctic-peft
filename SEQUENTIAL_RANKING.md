@@ -4,6 +4,19 @@ This comparison ranks full fine-tuning, joint rank-32 attention LoRA, a width-64
 
 The primary ranking uses corpus WER on the same 1,011 held-out L2 recordings after the final stage. Development and test each have a second ranking restricted to methods whose clean **and** other LibriSpeech WER increases are each at most 0.25 percentage points over base. Group scores cover the full six-speaker cohort after every stage, including groups still to come. There is one speaker per accent in each evaluation split.
 
+## Held-out L2 results
+
+LoRA had the lowest WER in both regimes, followed by the encoder bottleneck adapter (SeqBn), soft prompt and full fine-tuning. All six pairwise orderings were the same. Each WER uses the same 9,027 reference words. An independent check of all 8,088 prediction rows reproduced the reference identities, normalized transcripts and word-error distances.
+
+| Method | 100% pooled WER (word errors) | Sequential final WER (word errors) | Sequential minus pooled, pp [95% CI] |
+| --- | ---: | ---: | ---: |
+| Joint LoRA | 12.939% (1,168) | 13.260% (1,197) | +0.321 [−0.121, +0.789] |
+| Encoder SeqBn | 13.338% (1,204) | 14.246% (1,286) | +0.908 [+0.235, +1.632] |
+| Soft prompt | 13.814% (1,247) | 14.490% (1,308) | +0.676 [−0.246, +2.047] |
+| Full fine-tuning | 15.575% (1,406) | 14.844% (1,340) | −0.731 [−1.527, +0.103] |
+
+The estimated LoRA advantage over SeqBn was 0.399 percentage points when pooled (95% CI −0.165 to +0.976) and 0.986 after sequential training (+0.363 to +1.647). The sequential SeqBn advantage over soft prompt was 0.244 points (−0.758 to +1.465). Adjacent point estimates therefore give a more definite ordering than the intervals support. These are pointwise paired intervals over 172 prompts and six observed test speakers, with 5,000 bootstrap draws. The comparison uses one training seed and one accent order. Full fine-tuning completed all 579 stage-3 updates and retained the incoming stage-2 checkpoint on current-group development WER.
+
 ## Inputs
 
 Run commands from the checkout root. Python 3.11+ and an NVIDIA CUDA GPU are required for fitting and decoding. The common evaluation environment used CUDA PyTorch 2.8.0+cu129, Transformers 4.57.6, AdapterHub `adapters==1.3.0`, PEFT 0.22.0, jiwer 4.0.0 and the audio/tokenizer dependencies in the evaluation guide. Install these in the environment running the commands. The older pilot environment is specified separately. [Pilot and pooled recipes](PILOT.md) · [Evaluation setup](EVALUATION_README.md)
@@ -67,7 +80,7 @@ python scripts/train_sequential_encoder_adapter_windows.py --stage 3 --microbatc
 Use a single evaluation environment for the new base, all four pooled checkpoints, and all twelve sequential deployments. The controller waits for the stage receipts, verifies checkpoint fingerprints, and permits held-out decoding after every selection is fixed. It deduplicates identical deployed checkpoints and resumes interrupted evaluation folders. Fit, decode and training-stage validation are distinct operations. Fit and decode commands on the same native host share a project-local GPU lock, configurable with `--gpu-lock`.
 
 ```sh
-python scripts/redecode_sequential_method_ranking.py
+python scripts/redecode_sequential_method_ranking.py --bounded-reporting
 python scripts/verify_pooled_redecode.py
 python scripts/score_sequential_method_ranking.py
 python scripts/audit_sequential_predictions.py --output runs/sequential-method-ranking-18781/independent_prediction_audit.json
@@ -75,6 +88,8 @@ python scripts/report_sequential_method_ranking.py --output Whisper_Proposal_Res
 ```
 
 Greedy reporting uses FP16, batch 32, one beam, at most 424 new tokens, the pinned Whisper English normalizer, and corpus word-error counts. The common-runtime base and matched pooled checksums are recorded alongside the new stage results. The separate pooled redecode audit compares archived and new normalized hypotheses by ID. With complete per-utterance predictions, stage manifests, the spelling normalizer and the registry, the scoring and independent audit run entirely on CPU.
+
+The optional `--bounded-reporting` flag uses a CUDA allocator ceiling when free GPU memory is constrained. Install `psutil` in the common evaluation environment for its child-process watchdog. Qualification checks 96 recordings from each of the three development sets against the ordinary common baseline. At 3,100 MiB, all 288 matched on recording ID, normalized transcript, token-limit flag and per-utterance edit counts. The same evaluator, FP16 kernels, physical batch 32 and token limit apply. The controller preserves original physical batch boundaries on a resumed decode. Omitting the flag runs the ordinary allocation path. [Development qualification](protocols/sequential_18781/bounded_reporting_qualification.json)
 
 The run directory contains `evaluation_paths.json`, `sequential_method_ranking.json` and four CSVs covering scores, accent groups, paired effects and the pooled step-zero sensitivity. The independent audit recomputes normalized strings and word edit distances. Old-group forgetting is each prior group's current WER minus its WER just after learning that group, averaged equally across prior groups. The sensitivity lets each pooled method retain unadapted Whisper if it ties or improves upon its selected checkpoint on pooled L2 development.
 
