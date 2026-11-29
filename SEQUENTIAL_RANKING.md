@@ -17,6 +17,19 @@ LoRA had the lowest WER in both regimes, followed by the encoder bottleneck adap
 
 The estimated LoRA advantage over SeqBn was 0.399 percentage points when pooled (95% CI −0.165 to +0.976) and 0.986 after sequential training (+0.363 to +1.647). The sequential SeqBn advantage over soft prompt was 0.244 points (−0.758 to +1.465). Adjacent point estimates therefore give a more definite ordering than the intervals support. These are pointwise paired intervals over 172 prompts and six observed test speakers, with 5,000 bootstrap draws. The comparison uses one training seed and one accent order. Full fine-tuning completed all 579 stage-3 updates and retained the incoming stage-2 checkpoint on current-group development WER.
 
+## Held-out LibriSpeech retention
+
+Only the pooled soft prompt satisfied the +0.25 percentage-point limit on both source test sets. Every final sequential method exceeded the limit on at least one set. Unadapted Whisper had 3.379% WER on test-clean (2,620 recordings, 53,027 words) and 7.464% on test-other (2,939 recordings, 52,882 words). Positive changes below mean more word errors than unadapted Whisper.
+
+| Method | Pooled clean Δ (pp) | Pooled other Δ (pp) | Sequential clean Δ (pp) | Sequential other Δ (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| Joint LoRA | +0.060 | +0.395 | −0.008 | +0.304 |
+| Encoder SeqBn | +0.568 | +1.441 | +0.728 | +1.965 |
+| Soft prompt | +0.015 | +0.229 | +0.883 | +0.550 |
+| Full fine-tuning | +2.257 | +4.563 | +1.250 | +2.848 |
+
+The budget uses each observed WER change. On test-other, the pooled prompt's +0.229 point change had a pointwise 95% speaker-bootstrap interval of −0.017 to +0.465. Sequential LoRA's +0.304 had an interval of +0.022 to +0.585. Both intervals cross the budget boundary. Held-out eligibility describes these test recordings. Deployment selection uses development data.
+
 ## Inputs
 
 Run commands from the checkout root. Python 3.11+ and an NVIDIA CUDA GPU are required for fitting and decoding. The common evaluation environment used CUDA PyTorch 2.8.0+cu129, Transformers 4.57.6, AdapterHub `adapters==1.3.0`, PEFT 0.22.0, jiwer 4.0.0 and the audio/tokenizer dependencies in the evaluation guide. Install these in the environment running the commands. The older pilot environment is specified separately. [Pilot and pooled recipes](PILOT.md) · [Evaluation setup](EVALUATION_README.md)

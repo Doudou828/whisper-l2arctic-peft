@@ -104,6 +104,17 @@ def render(data, lang, artifacts=True):
         forget=observations[-1]["mean_previous_group_forgetting_pp"]
         rows.append([names[m],*[number(a["l2_wer_percent"]) for a in observations],signed(forget)])
     h.append(table([t("Method","方法"),t("Stage 1 %","阶段 1（%）"),t("Stage 2 %","阶段 2（%）"),t("Stage 3 %","阶段 3（%）"),t("Earlier-group forgetting (pp)","早期组遗忘（百分点）")],rows))
+    first, second, last = (ranks["test"][f"stage_{i}"]["rank_by_l2"] for i in (1, 2, 3))
+    if first == second == last:
+        trajectory = t("The order held through all three stages.", "三个阶段的排名相同。")
+    elif first == last:
+        trajectory = t("Stage 3 returned to the stage-1 order.", "第三阶段恢复了第一阶段的排名。")
+    elif second == last:
+        trajectory = t("The stage-2 order persisted through stage 3.", "第二阶段的排名延续至第三阶段。")
+    else:
+        trajectory = t("Both earlier orders differed from the stage-3 order.", "前两个阶段的排名均与第三阶段不同。")
+    h.append("<p>"+t("The stage-1 held-out L2 order was ","第一阶段后的 L2 测试排名为 ")+order(first)+
+             t(". The stage-2 order was ","。第二阶段为 ")+order(second)+t(". ","。")+trajectory+"</p>")
     h.append('<p class="caption">'+t("Forgetting is the change from a group's WER immediately after its training stage to its WER at the final stage, averaged over the first two groups. Positive values indicate worsening.",
                                     "早期组遗忘指前两组各自在本组训练刚结束时至最终阶段的 WER 变化，取两组的简单平均。正数表示错误率上升。")+"</p>")
     h.append('<section class="panel"><h2>'+t("How certain are the relative changes?","方法间差距变化有多大？")+"</h2>")
