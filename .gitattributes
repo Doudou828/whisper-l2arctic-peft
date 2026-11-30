@@ -1,3 +1,4 @@
 # The frozen sequential protocols check script and input bytes on both OSes.
 scripts/*.py text eol=lf
 protocols/sequential_18781/*.json text eol=lf
+as_run/** -text

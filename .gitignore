@@ -81,3 +81,4 @@ runs/**/pytorch_model_head.bin
 /.pilot-cache/*
 !/.pilot-cache/prepare_l2_mirror.py
 /Whisper_Proposal_Results/
+/rendered-reports/

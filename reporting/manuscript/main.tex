@@ -1,0 +1,272 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{spconf,amsmath,graphicx}
+\usepackage{multirow,array,cite,amssymb,booktabs,url}
+\usepackage{bm,balance}
+\graphicspath{{figures/}}
+
+\title{Adapting Whisper-small to Non-Native English: Parameter-Efficient Adaptation and Forgetting Mitigation}
+
+\name{
+\begin{tabular}{c}
+Jingyi Jia$^1$\sthanks{Equal contributions}, Dongfeng Li$^{1*}$, Vincent Nie$^{1*}$, Yufei Wu$^{1*}$
+\end{tabular}
+}
+\address{$^1$ Carnegie Mellon University\\
+\small{\texttt{\{jingyiji, dongfenl, hnie, yufeiw3\}@andrew.cmu.edu}}\\
+\small{Assigned TA: Chin-Jou Li}}
+
+\begin{document}
+\ninept
+\maketitle
+
+\begin{abstract}
+We compare full fine-tuning, LoRA, encoder bottleneck adapters, and decoder prompt tuning for Whisper-small on L2-ARCTIC, using LibriSpeech to measure retention. With all accents pooled, LoRA achieves the lowest target word error rate (WER), and only prompt tuning keeps both source WER increases within 0.25 percentage points. With one fixed three-stage accent order, full fine-tuning leads after the first stage. LoRA leads after the next two, and the final ranking matches pooled training. In a separate sequential experiment, weight averaging gives the lowest source WER. We also examine data volume, update scaling, and replay.
+\end{abstract}
+
+\begin{keywords}
+Automatic Speech Recognition, Accent Adaptation, Whisper, Parameter-Efficient Fine-Tuning, Catastrophic Forgetting
+\end{keywords}
+
+\section{Introduction}
+Large pretrained ASR models such as Whisper achieve strong general-purpose recognition through large-scale weak supervision \cite{radford2023whisper}. However, non-native English introduces pronunciation and accent variation that remains difficult for a general ASR model. Fine-tuning on accented speech can improve the target domain, but may overwrite capabilities learned from general English speech.
+
+We study this trade-off for Whisper-small using L2-ARCTIC as the target domain and LibriSpeech as a source-domain retention benchmark. We compare full fine-tuning with three parameter-efficient methods: LoRA \cite{hu2022lora}, bottleneck adapters \cite{houlsby2019adapters}, and shallow prompt tuning \cite{lester2021prompt}. We further test update scaling, target-data volume, replay, weight averaging, Continual SSVD, and sequential accent adaptation. Our central question is whether a method can improve accented-speech recognition without exceeding a small source-domain degradation.
+
+\section{Related Work}
+Whisper provides a strong multilingual and accented-speech starting point, while low-resource fine-tuning exposes a trade-off between adaptation and forgetting \cite{radford2023whisper,liu2024whisperft}. The broader end-to-end ASR ecosystem is also supported by toolkits such as ESPnet \cite{espnet}. Parameter-efficient transfer learning reduces the number of updated parameters through bottleneck modules, low-rank updates, or learnable prompts \cite{houlsby2019adapters,hu2022lora,lester2021prompt}. In continual ASR, rehearsal-free learning and Continual SSVD constrain updates to preserve previously acquired knowledge \cite{vandereeckt2023rehearsalfree,vandereeckt2026cssvd}. Our study evaluates these approaches under a common target-domain and source-retention protocol and reports both target WER and source-domain forgetting.
+
+\section{Problem Formulation}
+Let $\mathcal{D}_T=\{(x_i,y_i)\}$ denote labeled non-native English speech and let $\mathcal{D}_S$ denote source-domain English speech. Starting from pretrained parameters $\theta_0$, adaptation minimizes the target transcript loss
+\begin{equation}
+\theta^* = \arg\min_{\theta} \frac{1}{|\mathcal{D}_T|}\sum_{(x,y)\in\mathcal{D}_T} \mathcal{L}_{\mathrm{ASR}}(f_\theta(x),y),
+\end{equation}
+while evaluation measures both target WER and retention on $\mathcal{D}_S$. We report target gain and source forgetting in percentage points:
+\begin{equation}
+G=\mathrm{WER}_{0}(T)-\mathrm{WER}_{*}(T),\qquad
+F=\mathrm{WER}_{*}(S)-\mathrm{WER}_{0}(S).
+\end{equation}
+Higher $G$ and lower $F$ are preferred. A source-retention pass requires both LibriSpeech test subsets to increase by no more than $0.25$ percentage points over the matched baseline.
+
+\section{Method}
+
+Full fine-tuning (Full FT) updates all 241.7M parameters. The main LoRA model learns rank-32 updates to query, key, value, and output projections in encoder and decoder attention ($\alpha=64$, dropout 0.05). The encoder adapter adds width-64 residual bottlenecks with GELU activations. Prompt tuning learns 20 decoder-input vectors. These three methods freeze the pretrained weights. For the scaling experiment we rescale the trained LoRA updates to encoder self-attention, decoder self-attention, and decoder cross-attention by $(1,0,1)$ for grouped scaling or $(0.5,0.5,0.5)$ for uniform scaling.
+
+\section{Experiments}
+\subsection{Datasets}
+L2-ARCTIC v5.0 \cite{zhao2018l2arctic} contains 24 speakers across six native-language groups. The main split holds out both speakers and sentences. Training uses 9,411 utterances from 12 speakers, development uses 1,007 from six, and testing uses 1,011 from the remaining six. Each split covers all six groups. The earlier A100 adapter study has its own 1,008-utterance dev and 1,032-utterance test manifests. On LibriSpeech (LS) \cite{panayotov2015librispeech} we use dev-clean and dev-other for validation, and test-clean (2,620 utterances) and test-other (2,939) for retention. Source replay draws on train-clean-100. Audio is mono at 16~kHz.
+
+\subsection{Baseline}
+We decode greedily in English, apply Whisper's English text normalizer to hypotheses and references, and compute corpus WER. Each comparison uses an unadapted model scored on the same manifests and runtime. On the RTX 5090, the WSL pooled baseline is 15.321\% L2, 3.376\% test-clean, and 7.468\% test-other. For the pooled versus sequential comparison, we re-decode both sets of checkpoints on Windows. Its baseline is 15.321/3.379/7.464\% in the same order. Both evaluations use CUDA FP16 and a 424-new-token cap.
+
+\subsection{Experimental Setups}
+For pooled RTX 5090 training we use AdamW, effective batch size 16, and learning rates of $2{\times}10^{-5}$ for LoRA, $10^{-4}$ for the adapter, $10^{-3}$ for prompts, and $10^{-5}$ for Full FT. L2 dev WER selects checkpoints at 100-update intervals for LoRA, 200 for adapters, and epoch ends for the other two. LoRA can stop early. In the earlier A100 adapter sweep, training checks use 256 dev utterances and final scoring uses the full A100 manifests. The L4 LoRA sweep uses 100 warmup steps. Independent M5 prompt and Full FT runs use FP32, effective batch 16, three epochs, and full L2 dev scoring after each epoch.
+
+\begin{table}[tbp]
+\centering
+\caption{Full-data training costs on the RTX 5090. Times count optimizer updates only. M5 costs are in Sec.~\ref{sec:m5}.}
+\label{tab:cost}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Trainable & Updates & Time (min) & Peak GiB\\
+\midrule
+LoRA & 7.08M & 1,500 & 5.2 & 11.47\\
+Adapter & 1.19M & 1,764 & 4.2 & 7.71\\
+Prompt & 15.36K & 1,767 & 10.9 & 1.54\\
+Full FT & 241.7M & 1,767 & 57.7 & 4.15\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results and Discussion}
+\subsubsection{Matched Method Comparison}
+With 100\% of target training data, LoRA has the lowest L2 WER (Table~\ref{tab:main}). Its test-other WER rises by 0.380 percentage points (pp). Prompt tuning improves target WER and stays within the 0.25-pp limit on both source tests (Fig.~\ref{fig:tradeoff}).
+
+\begin{table}[tbp]
+\centering
+\caption{Pooled training with all target data (WSL, WER \%). A pass requires both source WERs to rise by at most 0.25 pp.}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{2.7pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & Trainable & L2 test & LS clean & LS other & Pass\\
+\midrule
+Baseline & -- & 15.321 & 3.376 & 7.468 & --\\
+LoRA & 7.08M & \textbf{12.928} & 3.440 & 7.848 & No\\
+Adapter & 1.19M & 13.327 & 3.947 & 8.901 & No\\
+Prompt tuning & 15.36K & 13.803 & \textbf{3.404} & \textbf{7.696} & Yes\\
+Full fine-tuning & 241.7M & 15.498 & 5.639 & 12.021 & No\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\columnwidth]{method_tradeoff.pdf}
+\caption{Pooled L2 and LibriSpeech test-other WER (WSL). The dashed line is the test-other limit of 7.718\%. Table~\ref{tab:main} gives the test-clean results.}
+\label{fig:tradeoff}
+\end{figure}
+
+\subsubsection{Adapter and LoRA Ablations}
+On the A100 test manifest, the unadapted model scores 13.702\% on L2 and 3.379\% on LibriSpeech clean. The width-64 encoder adapter reduces L2 WER to 11.85\% (a 1.85-pp gain) and raises source WER by 0.44 pp. Adding decoder adapters at width 32 gives the lowest L2 WER in this grid, 11.72\%.
+
+\begin{table}[tbp]
+\centering
+\caption{A100 adapter placement at learning rate $10^{-4}$. WER is in percent. Changes are adapted minus A100 baseline, in pp.}
+\label{tab:adapter}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Placement & bn & L2 val & L2 test & LS test & $\Delta$LS/$\Delta$L2\\
+\midrule
+Unadapted & -- & 11.46 & 13.70 & 3.38 & --\\
+Encoder & 64 & 10.46 & 11.85 & 3.82 & $+0.44/-1.85$\\
+Enc+Dec & 32 & 10.25 & \textbf{11.72} & 3.95 & $+0.58/-1.98$\\
+Enc+Dec & 64 & 10.17 & 12.28 & 3.73 & $+0.35/-1.42$\\
+Decoder & 64 & 11.02 & 12.54 & 4.42 & $+1.04/-1.16$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the L4 sweep, the joint encoder--decoder run R0 selected the initial checkpoint. Runs R1--R7 used encoder-only LoRA. Among the rank-32 encoder-only fits, the two smallest learning rates gave the smallest increases in source WER. The L4 baseline was 15.332\% on L2 and 3.389\% on LibriSpeech clean.
+
+\begin{table}[tbp]
+\centering
+\caption{LoRA learning-rate and rank sweep on L4 (WER, \%). R0 uses encoder+decoder LoRA; R1--R7 use encoder-only LoRA.}
+\label{tab:lora}
+\scriptsize
+\setlength{\tabcolsep}{1.7pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Exp. & $r$ & lr & L2 val & L2 test & LS test & $\Delta\mathrm{LS}/\Delta\mathrm{L2}$\\
+\midrule
+R0 & 32 & $5{\times}10^{-4}$ & 11.35 & 15.33 & 3.39 & $+0.00/0.00$\\
+R1 & 32 & $5{\times}10^{-4}$ & 10.64 & 14.64 & 4.35 & $+0.96/-0.69$\\
+R2 & 32 & $2{\times}10^{-4}$ & 10.29 & 13.13 & 4.07 & $+0.68/-2.20$\\
+R3 & 32 & $1{\times}10^{-4}$ & 9.93 & 13.46 & 4.10 & $+0.71/-1.87$\\
+R4 & 32 & $5{\times}10^{-5}$ & 9.82 & \textbf{12.76} & 3.51 & $+0.12/-2.57$\\
+R5 & 32 & $2{\times}10^{-5}$ & \textbf{9.63} & 12.81 & 3.52 & $+0.13/-2.53$\\
+R6 & 8 & $2{\times}10^{-5}$ & 9.81 & 13.03 & \textbf{3.37} & $-0.02/-2.30$\\
+R7 & 64 & $2{\times}10^{-5}$ & 9.94 & 13.08 & 3.52 & $+0.13/-2.25$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across seeds 18781--18783, grouped scaling averages 12.381\% L2 WER versus 12.976\% for uniform scaling. The paired L2 differences are $-0.698$, $-0.864$, and $-0.222$ pp. The first two paired 95\% intervals exclude zero. Uniform scaling gives slightly lower mean LibriSpeech WER.
+
+\subsubsection{Target-Data Scaling}
+The 10\%, 30\%, and 100\% training sets are nested (940, 2,824, and 9,411 utterances) and share the evaluation sets. Full FT has the lowest L2 test WER at 10\% and 30\%, with a 0.033-pp lead over LoRA at 30\%. LoRA leads at 100\% (Table~\ref{tab:data_scale}). Applying both source limits on development data selects LoRA at all three fractions.
+
+\begin{table}[tbp]
+\centering
+\caption{Target-data scaling. Each cell reports L2 test / LS-other WER (\%).}
+\label{tab:data_scale}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Data & LoRA & Adapter & Prompt & Full FT\\
+\midrule
+10\% & 14.025/7.278 & 14.523/8.525 & 15.121/11.287 & 13.515/8.075\\
+30\% & 13.814/7.466 & 14.169/8.935 & 13.825/7.736 & 13.781/8.944\\
+100\% & 12.928/7.848 & 13.327/8.901 & 13.803/7.696 & 15.498/12.021\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{M5 Prompt Tuning and Full Fine-Tuning}
+\label{sec:m5}
+The M5 comparison uses an FP32 baseline and a 424-token generation budget. Full L2 dev WER selects epoch 2 for both prompts and epoch 3 for Full FT. P001 reaches 13.4707\% L2 test WER, with a 0.0396-pp rise in LibriSpeech test-clean WER. Full FT increases WER on both tests (Table~\ref{tab:m5}).
+
+\begin{table}[tbp]
+\centering
+\caption{M5 runs and their FP32 baseline (WER \%). Gain is on L2 test and forgetting is on LibriSpeech test-clean, in pp.}
+\label{tab:m5}
+\footnotesize
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & L2 val & L2 test & LS clean & Gain & Forget\\
+\midrule
+Baseline & -- & 15.2985 & 3.3851 & -- & --\\
+P001 ($10^{-3}$) & 10.4001 & \textbf{13.4707} & 3.4247 & \textbf{+1.8278} & +0.0396\\
+P002 ($5{\times}10^{-4}$) & 10.4337 & 13.9581 & 3.4247 & +1.3404 & +0.0396\\
+Full FT ($10^{-5}$) & 12.4846 & 15.4315 & 5.6669 & $-0.1329$ & $+2.2819$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The M5 runs also expose a compute trade-off. P001 required 2.78 hours of optimizer updates, P002 3.03 hours, and F001 11.03 hours, excluding validation and checkpoint I/O. F001 updates 241.7M parameters with non-reentrant gradient checkpointing. P001 updates 15,360 parameters. The full run completed on a 16 GB M5. Memory samples capture MPS allocations only.
+
+\subsubsection{Does the Four-Method Ranking Change?}
+We train on Arabic/Hindi, then Korean/Mandarin, then Spanish/Vietnamese in one fixed sequence. At each stage we reset the optimizer and train for three epochs on the current pair. Among the incoming checkpoint and the three epoch ends, we keep the earliest with the lowest current-pair dev WER. We evaluate each selected checkpoint on all six held-out speakers.
+
+Full FT leads after stage 1 (14.313\% L2 WER). LoRA takes the lead after stage 2 (13.404\%) and finishes first (Fig.~\ref{fig:sequential}). The final L2 ranking matches pooled training, with LoRA first, followed by Adapter, Prompt Tuning, and Full FT (Table~\ref{tab:ranking}). Choosing the lowest L2 dev WER among models that met both source limits on development data selected LoRA in both regimes. On held-out speech, only pooled prompt tuning meets both source limits. All four final sequential models exceed at least one limit.
+
+\begin{table}[tbp]
+\centering
+\caption{Matched Windows evaluation. L2 test WER (\%) for pooled training and the final sequential stage. The last two columns give stage-3 source WER changes from baseline (pp).}
+\label{tab:ranking}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Pooled L2 & Stage-3 L2 & $\Delta$clean & $\Delta$other\\
+\midrule
+LoRA & \textbf{12.939} & \textbf{13.260} & $-0.008$ & $+0.304$\\
+Adapter & 13.338 & 14.246 & $+0.728$ & $+1.965$\\
+Prompt tuning & 13.814 & 14.490 & $+0.883$ & $+0.550$\\
+Full FT & 15.575 & 14.844 & $+1.250$ & $+2.848$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\columnwidth]{sequential_stages.pdf}
+\caption{Four target-only methods on all six held-out speakers after each accent pair (Windows evaluation).}
+\label{fig:sequential}
+\end{figure}
+
+\subsubsection{Forgetting Mitigation}
+In the pooled adapter replay comparison, both arms start from the same weights and see the same 16 target utterances per update for 1,764 updates. Adding four source utterances with source-loss weight 0.2 changes L2 WER from 13.327\% to 13.437\%. Source WER rises from 3.947\% to 11.151\% on test-clean and from 8.901\% to 15.064\% on test-other.
+
+A separate WSL experiment compares four strategies over the same accent order (Table~\ref{tab:mitigation}). Weight averaging incorporates $1/2$, $1/3$, and $1/4$ of successive stage updates. Continual SSVD learns first-order rotations in the subspace spanned by the bottom 40\% of singular directions in each adapted attention projection. Sequential LoRA replay draws on a 1,000-utterance buffer shared by source and previously seen accents. Ordinary LoRA gives the lowest final target WER. Weight averaging and Continual SSVD both meet the source limits, with weight averaging giving the lowest WER on both source tests.
+
+\begin{table}[tbp]
+\centering
+\caption{WSL mitigation results after stage 3 (WER \%). The final column is mean WER change on earlier accent pairs since their respective training stages, in pp.}
+\label{tab:mitigation}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & L2 test & LS clean & LS other & Early-group $\Delta$\\
+\midrule
+Ordinary LoRA & \textbf{13.249} & 3.374 & 7.761 & $-0.276$\\
+Weight averaging & 13.681 & \textbf{3.121} & \textbf{7.104} & $-0.087$\\
+Continual SSVD & 13.903 & 3.361 & 7.343 & $-0.181$\\
+LoRA + replay & 13.371 & 10.238 & 15.442 & $-0.478$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+Full-data LoRA gives the lowest target WER of the four methods under both pooled and sequential training. The leader changes during sequential training, but the final order agrees with pooled training. Pooled prompt tuning is the only one of the four to meet both held-out source budgets. In the separate mitigation study, averaging stage updates preserves source recognition with a 0.432-pp increase in L2 WER relative to ordinary LoRA.
+
+The four-method ranking uses one training seed (18781), one accent order, and one held-out speaker per native language. Replicating the sequence with other orders and seeds would test whether the intermediate and final rankings generalize.
+
+\section{Discussion with TA}
+The TA discussion confirmed that the project scope and evaluation protocol were appropriate. The TA recommended clarifying the motivation, related work, and problem formulation. We revised those sections accordingly.
+
+\section{Reproducibility}
+The project repository archives training and evaluation code, frozen protocols, and aggregate scores. The experiment archive holds utterance-level predictions for the main comparisons. Fixed manifests, model and code hashes, and paired recording IDs identify the evaluations. Independent M5 verification recomputed corpus WER from error counts on all 1,011 L2 and 2,620 test-clean recordings, including the nine LibriSpeech recordings longer than 30 seconds.
+
+\balance
+\bibliographystyle{IEEEbib}
+\bibliography{refs}
+\end{document}
