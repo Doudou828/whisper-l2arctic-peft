@@ -1,0 +1,72 @@
+{
+  "target": {
+    "clips": [
+      {
+        "id": "THV_arctic_a0115",
+        "hits": 7,
+        "substitutions": 4,
+        "deletions": 1,
+        "insertions": 0
+      },
+      {
+        "id": "THV_arctic_a0332",
+        "hits": 4,
+        "substitutions": 5,
+        "deletions": 0,
+        "insertions": 1
+      },
+      {
+        "id": "YBAA_arctic_a0277",
+        "hits": 9,
+        "substitutions": 1,
+        "deletions": 1,
+        "insertions": 0
+      },
+      {
+        "id": "YBAA_arctic_a0268",
+        "hits": 13,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0
+      }
+    ],
+    "words": 45,
+    "errors": 13,
+    "normalized_wer": 28.88888888888889
+  },
+  "replay": {
+    "clips": [
+      {
+        "id": "libri_3723-171631-0008",
+        "hits": 34,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0
+      },
+      {
+        "id": "libri_3168-173565-0047",
+        "hits": 35,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0
+      },
+      {
+        "id": "libri_5163-39921-0011",
+        "hits": 30,
+        "substitutions": 1,
+        "deletions": 0,
+        "insertions": 1
+      },
+      {
+        "id": "libri_3112-9555-0000",
+        "hits": 4,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0
+      }
+    ],
+    "words": 104,
+    "errors": 2,
+    "normalized_wer": 1.9230769230769231
+  }
+}

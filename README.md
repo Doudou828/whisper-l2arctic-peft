@@ -6,6 +6,16 @@ and measure the WER gain on the target domain against the WER degradation (forge
 on LibriSpeech. Later stages study forgetting mitigations (replay, weight averaging,
 EWC, distillation, ...), data-amount scaling and sequential adaptation.
 
+The [Whisper-small experiment guide](PILOT.md) covers the calibrated LoRA pilot, fixed-seed confirmation, encoder controls, paired replay, and the data-amount and sequential studies.
+
+The four-method comparison uses one decoding environment to rank pooled and sequential full fine-tuning, LoRA, encoder adapters and soft prompts. [Training, source provenance and evaluation](SEQUENTIAL_RANKING.md)
+
+## Final report and experiment source
+
+The [final report (PDF)](reporting/manuscript/18781_Project_Revised.pdf) compares the four methods under pooled and sequential training. To rebuild it, run `tectonic main.tex` from the [LaTeX source directory](reporting/manuscript/).
+
+The [source inventory](as_run/SOURCES.tsv) maps the Windows and WSL experiment scripts to their archived files and SHA-256 hashes. The [Chinese report builder](reporting/chinese/README.md) regenerates the study summary and sequential ranking from aggregate measurements.
+
 ## Repository layout
 
 | Path | Contents |

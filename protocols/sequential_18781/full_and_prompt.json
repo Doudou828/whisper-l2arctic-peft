@@ -1,0 +1,69 @@
+{
+  "seed": 18781,
+  "groups": [
+    [
+      "Arabic",
+      "Hindi"
+    ],
+    [
+      "Korean",
+      "Mandarin"
+    ],
+    [
+      "Spanish",
+      "Vietnamese"
+    ]
+  ],
+  "model": "models/whisper-small",
+  "stages": [
+    1,
+    2,
+    3
+  ],
+  "batch_size": 16,
+  "epochs_per_stage": 3,
+  "microbatch": {
+    "sft": 1,
+    "prompt": 4
+  },
+  "lr": {
+    "sft": 1e-05,
+    "prompt": 0.001
+  },
+  "conditions": "Use native 20-token seed initialization when training a prompt from bare Whisper. After each stage carry forward only the exact deployed weights. Reinitialize the optimizer and 50-update warmup/cosine-to-10% scheduler at every stage.",
+  "selection": "Greedy 424 tokens, current-target validation only, batch 16 FP32 for both arms. Candidate zero is the actual incoming deployed model, bare Whisper at stage 1. Evaluate it and each of three epoch ends. Choose lowest corpus WER, ties resolve to earliest. Score using common FP16 batch32 evaluator separately.",
+  "target_order": "Match the original sequential LoRA target DataLoader by stage: seed 18781+stage-1, batch 16, shuffle, four persistent workers, one generator across three iterations. The full index permutation is verified against a separate original drop_last=True run at every epoch. Both new arms retain the last partial batch per their pooled recipes. Order SHA256 is UTF-8 IDs, one LF after every ID.",
+  "training": "FP32 token-weighted transcript/EOS loss; control tokens masked. No target or source replay. AdamW weight decay zero, max gradient norm 1. Full FT updates all parameters with nonreentrant gradient checkpointing. Prompt keeps backbone frozen in eval mode and updates only its 20 row embedding.",
+  "code_sha256": {
+    "fit_sequential_sft_prompt.py": "3d88dbfecd503717e17c16d9e13ee4cf00db9e3d71777aa74f4a5db6442dfa0a",
+    "run_sequential_sft_prompt.py": "a467587a5284ab1ec6013ff9033e31133b3467ce215a6ef60a723ad583d9ce7e",
+    "freeze_sequential_sft_prompt_order.py": "9d25606bb3a2e9d362cddfd3de483d98a635b62a7e039de762e76bab6003d8f7",
+    "train_full.py": "d35018617c2cfb3f91169439ce3cd8cb95c071bbd510d625c4339ce217e91df0",
+    "train_soft_prompt.py": "0c5959332ea253d7354ba7ac9c63798043c24823a09593953b8be51a2fb00301",
+    "soft_prompt.py": "7bdd571a5855fd38557d783641fd02c6b8386435cfa4c36abbd5432b5cfff0e6",
+    "training_checkpoint.py": "5b1257c26c1edbbd60d3a2cb72d3956576b581e762c334c38747b8d9b5c0d5b3",
+    "eval_whisper.py": "8430fd4a4012ec37759272c1a88267b41553704d4480aa2498a2a79edfcc000d"
+  },
+  "order_sha256": {
+    "expected_order_sha256.json": "095c1fe58c530da994292d5cbb981b41e36143f1eaa02e8c9008dde8debd7ad3",
+    "stage1_order_indices.json": "405f8944f79cde72b9f457563168d4b03c3df59c3564a5bf00a29f86c6c53df0",
+    "stage2_order_indices.json": "39c8efa1ed242544ff63abdd66d2cb8833c6d29640a3064bf13a63336b34b602",
+    "stage3_order_indices.json": "7d9afa0698bebc0a574ec08a789980365bfa5dc23501cc46e751576b6cd1603b"
+  },
+  "manifests_sha256": {
+    "stage1_test.jsonl": "6b0a1ea8ff0560e1fc17c6754d77681a56f1cc0dbdfe82660c1a534f3b97707b",
+    "stage1_train.jsonl": "814e2b758fbd8794ab3994010cbd0152e56c2575b8407d437f7996681931d705",
+    "stage1_val.jsonl": "74f8a5ae7b7054621e534d7b082bb2ea9fc2fab209e98b4216e0ce801151fbec",
+    "stage2_test.jsonl": "040ea2b6cd848669ce6acdc4481736ee39f2ffa49ebf772acd943d2845cd71c3",
+    "stage2_train.jsonl": "bdab68a18d2a98f7037dd5390a3f18bc0198dc77f3a5e07ac2858e98d82902bc",
+    "stage2_val.jsonl": "c064ee24bd632a98a1bf25f0ec95fb465cc92884df7577414ea137749623950c",
+    "stage3_test.jsonl": "5a3bd008af453cc79e868e2dae6e0bc6b56fbd65cafa51a4388fec11bb0183c2",
+    "stage3_train.jsonl": "a6a436acf3c75140a50b00a58fcaae84e3f636eec6432a2153037d82e1fb3b94",
+    "stage3_val.jsonl": "c35e7788c38e539f83a5121f663f73a3d5cfe33094b50a9b673b4ea5906c770b"
+  },
+  "base_weights_sha256": "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b",
+  "gpu_min_free_mib_at_launch": {
+    "prompt": 5400,
+    "sft": 7300
+  }
+}

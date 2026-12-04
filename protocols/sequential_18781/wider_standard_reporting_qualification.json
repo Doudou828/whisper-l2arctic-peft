@@ -1,0 +1,43 @@
+{
+  "mode": "larger-standard-cap-qualification",
+  "cap_mib": 3800,
+  "free_start_mib": 4752,
+  "minimum_sampled_driver_free_mib": 988,
+  "returncode": 0,
+  "fingerprints": {
+    "evaluator": "8430fd4a4012ec37759272c1a88267b41553704d4480aa2498a2a79edfcc000d",
+    "standard_worker": "5c3ad6da6e357d98a3d5eb4cd6fbe027dff5369e13c5fb4eb8090aa1d482af3f",
+    "qualification_manifest_worker": "8289db3242c0ab2be8b4e3935aab76cf7c591547456a4f4eb10fb669ab0c86d2",
+    "one_batch_manifest_builder": "9b83014a8ac20ac6e73a3945334b431cfe55c37d416098f1813710d6389eb386",
+    "wider_supervisor": "c108fe6360a0483f7546aff114e5b438711bc2799bb93a241d05511cb9f1818d"
+  },
+  "physical_margin_at_admission_mib": 952,
+  "frozen_pooled_seqbn_reference_sha256": "335f198be72f180fd796373c8340ddb255cb5be6728611b3ec1ff96fba110196",
+  "original_one_based_rows": [
+    512,
+    543
+  ],
+  "matched_fields": [
+    "id",
+    "reference",
+    "hypothesis",
+    "reference_normalized",
+    "hypothesis_normalized",
+    "generation_limit_reached",
+    "hits",
+    "substitutions",
+    "deletions",
+    "insertions"
+  ],
+  "exact_recording_count": 32,
+  "exact_generation_limit_ids": [
+    "libri_2961-961-0022"
+  ],
+  "observed_live_peak_mib": 2915.4267578125,
+  "source_method": "pooled_adapter",
+  "dataset": "libri_test_clean",
+  "native_receipt_sha256": "d426020104ec32588dd00c3d6268c2b04e0597edda8c5e767be4410b5fae517b",
+  "ordered_recording_ids_sha256": "bdfa537e19f2e6fd8ff9d2dfdf3aa7ce3e58662fd1dc3a9c9a7faac9fa31db60",
+  "reference_words": 718,
+  "word_errors": 87
+}

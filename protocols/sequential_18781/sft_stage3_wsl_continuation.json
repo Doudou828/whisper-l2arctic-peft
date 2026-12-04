@@ -1,0 +1,15 @@
+{
+  "continue": true,
+  "attempt": "runs/sequential_sft_prompt_18781/sft/stage3/attempts/003",
+  "scientific_qualification": "Matched all 336 incoming raw transcripts/limit flags and both WERs, all ordered IDs, 16 examples per update and all three FP32 loss and gradient-norm tolerances.",
+  "timing_target_seconds_per_update": 25,
+  "observed_seconds_per_update": [
+    18.22533188702073,
+    56.608138046984095,
+    69.73805658100173
+  ],
+  "mean_seconds_per_update": 48.19050883833552,
+  "timing_target_passed": false,
+  "decision": "Continue the only live, scientifically qualified model/AdamW/scheduler/RNG state at update 3. Timing is recorded as failed; no replay or training/selection settings changed.",
+  "utc": "2026-11-28T22:43:06.779432+00:00"
+}

@@ -227,7 +227,7 @@ def main():
 
     g = torch.Generator().manual_seed(args.seed)
     loader = DataLoader(TrainSet(train_items), batch_size=args.batch_size, shuffle=True, drop_last=True,
-                        num_workers=args.num_workers, generator=g, persistent_workers=True,
+                        num_workers=args.num_workers, generator=g, persistent_workers=args.num_workers > 0,
                         collate_fn=make_train_collate(processor, sot_id))
     steps_per_epoch = len(loader) // args.grad_accum
     total_steps = args.max_steps or math.ceil(args.epochs * steps_per_epoch)

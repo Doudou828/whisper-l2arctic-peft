@@ -1,0 +1,10 @@
+{
+  "report_date": "2026-11-29",
+  "source_sha256": {
+    "original_five_pages.html": "1f4b1f52652a9aa79a39559e44451751de81b0ddb6150ba56d43dce980c7ea05",
+    "sequential_method_ranking.json": "c05fdf40aac7fdee93071b11632332b383fcaff8f7aa5b8b94f86c149d85b279",
+    "deployments.json": "5c2f5a6784e19d163523ea50a10cf2b03230e53f7688a32f7dc3b6d2627bfb1a",
+    "independent_prediction_audit.json": "077a6094fe15091fa56a8e7a17cbd0682736947e3c41a1846001e4d2308edd67",
+    "whisper18781-independent-target-primary.json": "adf93a89cc6e85bd01182aa5531cd1124225f02b11ff33d235fc0a73dd2c5582"
+  }
+}

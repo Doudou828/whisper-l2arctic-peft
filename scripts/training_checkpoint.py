@@ -23,7 +23,8 @@ def _hash(path):
 def _sync(path):
     if os.name == 'nt' and Path(path).is_dir():
         return
-    descriptor = os.open(path, os.O_RDONLY)
+    # The Windows CRT flushes a file through FlushFileBuffers, which requires write access.
+    descriptor = os.open(path, os.O_RDWR if os.name == 'nt' else os.O_RDONLY)
     try:
         os.fsync(descriptor)
     finally:

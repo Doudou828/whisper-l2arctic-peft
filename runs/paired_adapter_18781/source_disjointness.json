@@ -1,0 +1,38 @@
+{
+  "replay_recordings": 1000,
+  "speakers": 30,
+  "unique_hours": 3.6298347222222223,
+  "eligible_at_most_30s": 1000,
+  "checked_splits": {
+    "libri_dev_clean": {
+      "n": 2703,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    },
+    "libri_dev_other": {
+      "n": 2864,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    },
+    "libri_test_clean": {
+      "n": 2620,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    },
+    "libri_test_other": {
+      "n": 2939,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    },
+    "l2_val_dual": {
+      "n": 1007,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    },
+    "l2_test_dual": {
+      "n": 1011,
+      "replay_recording_overlap": 0,
+      "replay_speaker_overlap": 0
+    }
+  }
+}

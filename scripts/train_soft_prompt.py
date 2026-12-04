@@ -106,6 +106,7 @@ def parse_args():
     p.add_argument('--warmup-steps', type=int, default=100)
     p.add_argument('--seed', type=int, default=18781)
     p.add_argument('--save-every', type=int, default=10, help='Checkpoint every N optimizer updates')
+    p.add_argument('--train-manifest', type=Path, default=ROOT/'data/manifest_train_dual.jsonl')
     p.add_argument('--max-train-samples', type=int, help='Smoke test only; formal run uses all training examples')
     p.add_argument('--max-val-samples', type=int, help='Smoke test only; formal run uses the full validation set')
     p.add_argument('--resume', action='store_true')
@@ -119,6 +120,7 @@ def parse_args():
             p.error('--resume-run restores saved hyperparameters; only --device, --model, --save-every and --skip-final-evaluation may be added')
         run = args.resume_run.resolve()
         saved = json.loads((run/'config.json').read_text())
+        args.train_manifest = Path(saved.get('train_manifest', args.train_manifest))
         for name in ['model','num_tokens','epochs','batch_size','grad_accum','eval_batch_size',
                      'lr','warmup_steps','seed','max_train_samples','max_val_samples']:
             if name == 'model' and '--model' in supplied:
@@ -158,7 +160,7 @@ def main():
     config_path=out/'config.json'
     if config_path.exists() and not args.resume: raise SystemExit('Existing training run; use --resume or a new --out-dir')
     resume_checkpoint=resolve_checkpoint(out/'last') if args.resume else None
-    train_path=ROOT/'data/manifest_train_dual.jsonl'; val_path=ROOT/'data/manifest_val_dual.jsonl'
+    train_path=args.train_manifest.resolve(); val_path=ROOT/'data/manifest_val_dual.jsonl'
     train=load_manifest(train_path,limit=args.max_train_samples)
     validation=load_manifest(val_path,limit=args.max_val_samples)
     base_files=sorted({*args.model.glob('*.json'),*args.model.glob('*.safetensors'),*args.model.glob('merges.txt')})
@@ -225,7 +227,7 @@ def main():
                                  'torch':torch.__version__,'python':sys.version,
                                  'resumed_step':state['global_step'],'save_every':args.save_every})+'\n')
     if not args.resume: checkpoint(out/'last')
-    if not (args.max_train_samples or args.max_val_samples): update_experiment_table()
+    if not (args.max_train_samples or args.max_val_samples or args.skip_final_evaluation): update_experiment_table()
     stop_requested=False
     validating=False
     def request_stop(signum, frame):
@@ -242,6 +244,8 @@ def main():
     while state['epoch']<args.epochs:
         epoch=state['epoch']
         order=torch.randperm(len(train),generator=torch.Generator().manual_seed(args.seed+epoch)).tolist()
+        if args.device == 'cuda':
+            torch.cuda.reset_peak_memory_stats()
         for group_index in range(state['next_group'],groups_per_epoch):
             synchronize(torch,args.device); started=time.perf_counter()
             chosen=order[group_index*config['effective_batch_size']:(group_index+1)*config['effective_batch_size']]
@@ -284,6 +288,8 @@ def main():
                 print(f'Saved step {state["global_step"]}. Resume with --resume-run {out}',flush=True)
                 return
         synchronize(torch,args.device); started=time.perf_counter()
+        if args.device == 'cuda':
+            state['peak_train_cuda_bytes'] = max(state.get('peak_train_cuda_bytes', 0), torch.cuda.max_memory_allocated())
         checkpoint(out/'last')  # Resume validation from exactly the same prompt.
         val_out=out/f'validation_epoch_{epoch+1}'
         val_protocol={'prompt_sha256':hashlib.sha256(prompt_parameter(model).detach().cpu().contiguous().numpy().tobytes()).hexdigest(),
@@ -344,7 +350,7 @@ def main():
         summary['status']='complete'; summary['evaluation_summary']=str(adapted_dir/'summary.json')
         summary['finished_at_utc']=datetime.now(timezone.utc).isoformat()
         write_json(out/'train_summary.json',summary)
-    if not (args.max_train_samples or args.max_val_samples): update_experiment_table()
+    if not (args.max_train_samples or args.max_val_samples or args.skip_final_evaluation): update_experiment_table()
     print('Training summary:',out/'train_summary.json',flush=True)
 
 

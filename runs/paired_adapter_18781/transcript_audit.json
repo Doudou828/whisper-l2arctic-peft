@@ -1,0 +1,57 @@
+{
+  "tokenizer_prefix": [
+    50258,
+    50259,
+    50359,
+    50363
+  ],
+  "labels": "Original manifest text sent verbatim to WhisperTokenizer; leading decoder-start token removed, English/transcribe/no-timestamps prefix and EOS retained; padding -100.",
+  "target": {
+    "utterances": 9411,
+    "all_cased_letters_uppercase": 0,
+    "first_character_uppercase": 9411,
+    "has_any_terminal_punctuation": 0,
+    "contains_sentence_punctuation": 0,
+    "tokens_per_orthographic_word": 1.139917499225065,
+    "mean_raw_label_tokens": 14.159812984805015,
+    "max_duration_error_s": 0.0004988662131522048,
+    "verified_collator_examples": [
+      {
+        "id": "EBVS_arctic_a0003"
+      },
+      {
+        "id": "EBVS_arctic_a0010"
+      },
+      {
+        "id": "EBVS_arctic_a0014"
+      },
+      {
+        "id": "EBVS_arctic_a0050"
+      }
+    ]
+  },
+  "replay": {
+    "utterances": 1000,
+    "all_cased_letters_uppercase": 1000,
+    "first_character_uppercase": 1000,
+    "has_any_terminal_punctuation": 0,
+    "contains_sentence_punctuation": 0,
+    "tokens_per_orthographic_word": 1.9805839123845472,
+    "mean_raw_label_tokens": 73.263,
+    "max_duration_error_s": 6.250000000029843e-05,
+    "verified_collator_examples": [
+      {
+        "id": "libri_3723-171631-0008"
+      },
+      {
+        "id": "libri_3168-173565-0047"
+      },
+      {
+        "id": "libri_5163-39921-0011"
+      },
+      {
+        "id": "libri_3112-9555-0000"
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "question": "Does the Full FT / LoRA / encoder bottleneck / soft prompt ranking change from pooled to sequential accent adaptation?",
+  "primary": "Compare 100% pooled versus stage 3 all-speaker L2 corpus WER on matched held-out recordings; rank ascending.",
+  "secondary": "Rank on development, apply +0.25 pp separately to each clean and other source split, and evaluate all accent pairs at each stage.",
+  "uncertainty": "Pair utterances by ID, cluster-bootstrap by L2 prompt. Sample uncertainty is conditional on the observed speakers, training seed and stage order. Six pairwise comparisons are descriptive.",
+  "stage_groups": [
+    [
+      "Arabic",
+      "Hindi"
+    ],
+    [
+      "Korean",
+      "Mandarin"
+    ],
+    [
+      "Spanish",
+      "Vietnamese"
+    ]
+  ],
+  "method_scope": "Target-only adaptation. Use native full-strength joint LoRA, width-64 encoder SeqBn, 20 decoder virtual tokens and full-model tuning.",
+  "selection": "Incoming and each of three epoch ends are candidates at every sequential stage. Earliest lowest current-group development WER wins. Pre-existing pooled fits use their published checkpoint schedules.",
+  "pooled_results_sha256": "1ae57ba3fefb85e8cec0297687eb156d72702be976b41e52ea775f6430b4d80a",
+  "splits_sha256": "3b5c27582c67e10d4a8a8bed7c70eb6f29f782b7bacd3b7e21a7928cc176decb",
+  "evaluator_sha256": "8430fd4a4012ec37759272c1a88267b41553704d4480aa2498a2a79edfcc000d",
+  "inference": {
+    "token_cap": 424,
+    "dtype": "float16",
+    "batch": 32,
+    "beams": 1
+  },
+  "selection_context": "Pooled and LoRA-sequence outcomes were already known. Remaining arms are evaluated after freezing this protocol. Test decoding begins after all stage selections are committed."
+}
